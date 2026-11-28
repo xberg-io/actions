@@ -26,11 +26,36 @@ BeforeAll {
         return $root
     }
 
+    # Writes a NuGet package fixture with distinct x64 and arm64 payloads and a manifest pinning it.
+    function New-OrtPackage {
+        param([string]$Directory, [string]$Version = '1.20.1', [switch]$Unpinned)
+
+        $tree = Join-Path $Directory 'package-tree'
+        foreach ($arch in @('x64', 'arm64')) {
+            $native = Join-Path $tree "runtimes/win-$arch/native"
+            New-Item -ItemType Directory -Path $native -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $native 'onnxruntime.dll') -Value "$arch dll"
+            Set-Content -LiteralPath (Join-Path $native 'onnxruntime.lib') -Value "$arch lib"
+        }
+        $include = Join-Path $tree 'build/native/include'
+        New-Item -ItemType Directory -Path $include -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $include 'onnxruntime_c_api.h') -Value 'header'
+        $package = Join-Path $Directory 'fixture.nupkg'
+        [System.IO.Compression.ZipFile]::CreateFromDirectory($tree, $package)
+        $digest = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
+        $manifest = Join-Path $Directory 'trusted.sha256'
+        $lines = @('# fixture manifest')
+        if (-not $Unpinned) { $lines += "$digest  microsoft.ml.onnxruntime.$Version.nupkg" }
+        Set-Content -LiteralPath $manifest -Value $lines
+        $env:ORT_CHECKSUMS_FILE = $manifest
+        return $package
+    }
+
     # ~keep CI runs all nine suites in a single pwsh process, so an environment variable left
     # ~keep behind here decides what the next file sees -- TEMP and USERPROFILE especially,
     # ~keep since [IO.Path]::GetTempPath() reads them. Snapshot on entry, hand back on exit.
     $script:SavedEnvironment = @{}
-    foreach ($name in @('TEMP', 'GITHUB_WORKSPACE', 'GITHUB_ENV', 'RUNNER_ARCH', 'RUSTFLAGS', 'LIB', 'LIBRARY_PATH')) {
+    foreach ($name in @('TEMP', 'GITHUB_WORKSPACE', 'GITHUB_ENV', 'RUNNER_ARCH', 'RUSTFLAGS', 'LIB', 'LIBRARY_PATH', 'ORT_CHECKSUMS_FILE', 'ORT_FIXTURE_PACKAGE')) {
         $script:SavedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
     }
 }
@@ -51,6 +76,7 @@ Describe 'setup-onnx-runtime windows.ps1' {
         $env:RUSTFLAGS = $null
         $env:LIB = $null
         $env:LIBRARY_PATH = $null
+        $env:ORT_CHECKSUMS_FILE = $null
         $script:ExtractRoot = Join-Path $env:TEMP 'onnxruntime'
 
         # ~keep The action runs this through `shell: pwsh`, where GitHub prepends
@@ -59,8 +85,7 @@ Describe 'setup-onnx-runtime windows.ps1' {
         # runner's value here is what makes the error-path assertions faithful.
         $ErrorActionPreference = 'Stop'
 
-        Mock Invoke-WebRequest { }
-        Mock Expand-Archive { }
+        Mock Invoke-WebRequest { throw 'network disabled' }
     }
 
     AfterEach {
@@ -68,6 +93,8 @@ Describe 'setup-onnx-runtime windows.ps1' {
         $env:RUSTFLAGS = $null
         $env:LIB = $null
         $env:LIBRARY_PATH = $null
+        $env:ORT_CHECKSUMS_FILE = $null
+        $env:ORT_FIXTURE_PACKAGE = $null
     }
 
     It 'should_throw_usage_error_when_the_version_argument_is_missing' {
@@ -82,45 +109,97 @@ Describe 'setup-onnx-runtime windows.ps1' {
         $thrown.Exception.Message | Should -BeExactly 'Usage: windows.ps1 <ortVersion> <destDir> [archId] [strategy]'
     }
 
-    It 'should_download_the_x64_archive_when_the_cache_is_cold' {
-        $ErrorActionPreference = 'Continue'
+    It 'should_stage_the_pinned_x64_nuget_package_when_the_cache_is_cold' {
+        $env:ORT_FIXTURE_PACKAGE = New-OrtPackage -Directory $script:Root
+        Mock Invoke-WebRequest { Copy-Item -LiteralPath $env:ORT_FIXTURE_PACKAGE -Destination $OutFile }
+        $ortRoot = Join-Path $script:ExtractRoot 'onnxruntime-win-x64-1.20.1'
 
-        & $script:Script '1.20.1' 'ort' 2>&1 | Out-Null
+        $output = @(& $script:Script '1.20.1' 'ort' 6>&1 | ForEach-Object { $_.ToString() })
 
         Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-            $Uri -eq 'https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-win-x64-1.20.1.zip'
+            $Uri -eq 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.20.1/microsoft.ml.onnxruntime.1.20.1.nupkg'
         }
+        $output | Should -Contain 'microsoft.ml.onnxruntime.1.20.1.nupkg: SHA-256 verified'
+        $output | Should -Contain 'Staged ONNX Runtime 1.20.1 (win-x64) from NuGet'
+        (Get-Content -LiteralPath (Join-Path $ortRoot 'lib/onnxruntime.dll')) | Should -BeExactly 'x64 dll'
+        (Get-Content -LiteralPath (Join-Path $ortRoot 'include/onnxruntime_c_api.h')) | Should -BeExactly 'header'
+        (Get-Content -LiteralPath (Join-Path $script:Workspace 'ort/onnxruntime.lib')) | Should -BeExactly 'x64 lib'
+        @(Get-ChildItem -Path $script:Root -Filter 'onnxruntime-nuget-*').Count | Should -Be 0
     }
 
-    It 'should_download_the_arm64_archive_when_the_arch_id_argument_says_arm64' {
-        $ErrorActionPreference = 'Continue'
+    It 'should_stage_the_arm64_runtime_when_the_arch_id_argument_says_arm64' {
+        $env:ORT_FIXTURE_PACKAGE = New-OrtPackage -Directory $script:Root
+        Mock Invoke-WebRequest { Copy-Item -LiteralPath $env:ORT_FIXTURE_PACKAGE -Destination $OutFile }
 
-        & $script:Script '1.20.1' 'ort' 'ARM64' 2>&1 | Out-Null
+        & $script:Script '1.20.1' 'ort' 'ARM64' | Out-Null
 
-        Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-            $Uri -eq 'https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-win-arm64-1.20.1.zip'
-        }
+        (Get-Content -LiteralPath (Join-Path $script:ExtractRoot 'onnxruntime-win-arm64-1.20.1/lib/onnxruntime.dll')) |
+            Should -BeExactly 'arm64 dll'
     }
 
     It 'should_fall_back_to_runner_arch_when_no_arch_id_argument_is_given' {
-        $ErrorActionPreference = 'Continue'
+        $env:ORT_FIXTURE_PACKAGE = New-OrtPackage -Directory $script:Root
+        Mock Invoke-WebRequest { Copy-Item -LiteralPath $env:ORT_FIXTURE_PACKAGE -Destination $OutFile }
         $env:RUNNER_ARCH = 'ARM64'
 
-        & $script:Script '1.20.1' 'ort' 2>&1 | Out-Null
+        & $script:Script '1.20.1' 'ort' | Out-Null
 
-        Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-            $Uri -eq 'https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-win-arm64-1.20.1.zip'
-        }
+        (Get-Content -LiteralPath (Join-Path $script:Workspace 'ort/onnxruntime.dll')) | Should -BeExactly 'arm64 dll'
     }
 
     It 'should_treat_any_non_arm64_architecture_as_x64' {
-        $ErrorActionPreference = 'Continue'
+        $env:ORT_FIXTURE_PACKAGE = New-OrtPackage -Directory $script:Root
+        Mock Invoke-WebRequest { Copy-Item -LiteralPath $env:ORT_FIXTURE_PACKAGE -Destination $OutFile }
 
-        & $script:Script '1.20.1' 'ort' 'ppc64le' 2>&1 | Out-Null
+        & $script:Script '1.20.1' 'ort' 'ppc64le' | Out-Null
 
-        Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-            $Uri -eq 'https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-win-x64-1.20.1.zip'
-        }
+        (Get-Content -LiteralPath (Join-Path $script:ExtractRoot 'onnxruntime-win-x64-1.20.1/lib/onnxruntime.dll')) |
+            Should -BeExactly 'x64 dll'
+    }
+
+    It 'should_refuse_a_tampered_nuget_package_without_staging' {
+        New-OrtPackage -Directory $script:Root | Out-Null
+        Mock Invoke-WebRequest { Set-Content -LiteralPath $OutFile -Value 'tampered' }
+
+        $thrown = { & $script:Script '1.20.1' 'ort' } | Should -Throw -PassThru
+
+        $thrown.Exception.Message | Should -BeLike 'SHA-256 mismatch for microsoft.ml.onnxruntime.1.20.1.nupkg: expected *'
+        Test-Path (Join-Path $script:ExtractRoot 'onnxruntime-win-x64-1.20.1') | Should -BeFalse
+        Test-Path (Join-Path $script:Workspace 'ort') | Should -BeFalse
+    }
+
+    It 'should_fail_without_a_fallback_when_the_nuget_download_fails' {
+        New-OrtPackage -Directory $script:Root | Out-Null
+
+        $thrown = { & $script:Script '1.20.1' 'ort' } | Should -Throw -PassThru
+
+        $thrown.Exception.Message | Should -BeExactly 'NuGet download of microsoft.ml.onnxruntime.1.20.1.nupkg failed and the PyPI wheel has no import library to link against: network disabled'
+        Should -Invoke Invoke-WebRequest -Times 1 -Exactly
+    }
+
+    It 'should_refuse_an_unpinned_version_before_any_download' {
+        New-OrtPackage -Directory $script:Root -Unpinned | Out-Null
+
+        $thrown = { & $script:Script '1.20.1' 'ort' } | Should -Throw -PassThru
+
+        $thrown.Exception.Message | Should -BeExactly 'Expected exactly one pinned SHA-256 for microsoft.ml.onnxruntime.1.20.1.nupkg'
+        Should -Invoke Invoke-WebRequest -Times 0 -Exactly
+    }
+
+    It 'should_pin_the_default_version_in_the_committed_manifest' {
+        $thrown = { & $script:Script '9.9.9' 'ort' } | Should -Throw -PassThru
+        $thrown.Exception.Message | Should -BeExactly 'Expected exactly one pinned SHA-256 for microsoft.ml.onnxruntime.9.9.9.nupkg'
+
+        Mock Invoke-WebRequest { throw 'stop after the pin lookup' }
+        $thrown = { & $script:Script '1.32.0' 'ort' } | Should -Throw -PassThru
+        $thrown.Exception.Message | Should -BeLike 'NuGet download of microsoft.ml.onnxruntime.1.32.0.nupkg failed*'
+    }
+
+    It 'should_reject_an_invalid_version_before_any_download' {
+        $thrown = { & $script:Script '../1.20.1' 'ort' } | Should -Throw -PassThru
+
+        $thrown.Exception.Message | Should -BeExactly 'Invalid ONNX Runtime version: ../1.20.1'
+        Should -Invoke Invoke-WebRequest -Times 0 -Exactly
     }
 
     It 'should_skip_the_download_when_the_extracted_runtime_is_already_cached' {

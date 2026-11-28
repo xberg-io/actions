@@ -11,6 +11,18 @@ All notable changes to xberg-io/actions are documented in this file.
   github.com/microsoft/onnxruntime release downloads have returned 404 since 2026-11-18, which broke every run; a
   version without both pins now fails before any download. Only `linux-x64-gpu` is accepted, the one platform the
   NuGet package ships, and 1.32.0 is a CUDA 13 build that needs CUDA 13 libraries, cuDNN 9 and a CUDA 13 driver.
+- `setup-onnx-runtime` stages ONNX Runtime from the `Microsoft.ML.OnnxRuntime` NuGet package, else the `onnxruntime`
+  PyPI wheel on Linux and macOS, each checked against the SHA-256 pin in `scripts/checksums.sha256`, instead of the
+  github.com/microsoft/onnxruntime archives that return 404. Windows uses NuGet alone, since the wheel has no
+  `onnxruntime.lib` import library. A version without its pins fails before any download.
+- `setup-onnx-runtime` on Linux points `ORT_DYLIB_PATH` at `libonnxruntime.so` and fails when it is missing, instead
+  of the first `libonnxruntime*.so*` match, which could be `libonnxruntime_providers_shared.so`.
+
+### Changed
+
+- `setup-onnx-runtime`'s `ort-version` is optional and defaults to 1.32.0, the version pinned for every platform.
+  macOS x64 stages pinned 1.23.2, the last release Microsoft built for x86_64 macOS, instead of Homebrew's unpinned
+  `onnxruntime`. The cache key moves to `onnx-v3` so trees extracted from the old archives are not restored.
 
 ## [1.52.2] - 2026-11-26
 
