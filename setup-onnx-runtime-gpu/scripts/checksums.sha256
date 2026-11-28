@@ -1,0 +1,7 @@
+# First source: the Microsoft.ML.OnnxRuntime.Gpu.Linux NuGet package. Each digest is the SHA-256 of the
+# package whose SHA-512 matches packageHash in its NuGet catalog entry, reached from
+# https://api.nuget.org/v3/registration5-gz-semver2/microsoft.ml.onnxruntime.gpu.linux/<version>.json
+3d01949bc846d41961b37988d1e63d782a6effcb93b650a6e0577fef982d38b5  microsoft.ml.onnxruntime.gpu.linux.1.32.0.nupkg
+# Fallback: onnxruntime-gpu PyPI wheels. Columns: digest, wheel, NuGet runtime identifier, file URL.
+# Digests are digests.sha256 from https://pypi.org/pypi/onnxruntime-gpu/<version>/json
+09637f3e38a1addc308dec5ef825a36eeb786e9615f45ec76aa29909df5cdd36  onnxruntime_gpu-1.32.0-cp312-cp312-manylinux_2_28_x86_64.whl  linux-x64  https://files.pythonhosted.org/packages/ce/8b/c48e90baf9b9389c4c709dae202938e03a01c7ffc792888bafcf60e9a6b6/onnxruntime_gpu-1.32.0-cp312-cp312-manylinux_2_28_x86_64.whl

@@ -4,6 +4,14 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `setup-onnx-runtime-gpu` stages ONNX Runtime from the `Microsoft.ML.OnnxRuntime.Gpu.Linux` NuGet package, else the
+  `onnxruntime-gpu` PyPI wheel, each checked against the SHA-256 pin in `scripts/checksums.sha256` (1.32.0 is pinned).
+  github.com/microsoft/onnxruntime release downloads have returned 404 since 2026-11-18, which broke every run; a
+  version without both pins now fails before any download. Only `linux-x64-gpu` is accepted, the one platform the
+  NuGet package ships, and 1.32.0 is a CUDA 13 build that needs CUDA 13 libraries, cuDNN 9 and a CUDA 13 driver.
+
 ## [1.52.2] - 2026-11-26
 
 ### Fixed

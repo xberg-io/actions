@@ -1,16 +1,17 @@
 name: Setup ONNX Runtime (GPU/CUDA)
 description: >
-  Download the GPU/CUDA build of ONNX Runtime, extract it under
-  $RUNNER_TEMP, and export ORT_DYLIB_PATH + LD_LIBRARY_PATH for
-  downstream steps. Idempotent — skips download if the target
-  directory already exists.
+  Stage the GPU/CUDA build of ONNX Runtime under $RUNNER_TEMP from the
+  Microsoft.ML.OnnxRuntime.Gpu.Linux NuGet package, else the onnxruntime-gpu
+  PyPI wheel, each verified against a committed SHA-256 pin, and export
+  ORT_DYLIB_PATH + LD_LIBRARY_PATH for downstream steps. Idempotent — skips
+  download if the target directory already exists.
 
 inputs:
   version:
-    description: "ONNX Runtime release version, e.g. 1.24.2"
+    description: "ONNX Runtime version with committed NuGet and PyPI pins, e.g. 1.32.0"
     required: true
   platform:
-    description: "Platform identifier matching the upstream release tarball naming (default: linux-x64-gpu)."
+    description: "Platform identifier; only linux-x64-gpu is supported (default: linux-x64-gpu)."
     required: false
     default: "linux-x64-gpu"
 

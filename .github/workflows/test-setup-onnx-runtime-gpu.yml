@@ -16,7 +16,7 @@ jobs:
         id: ort
         uses: ./setup-onnx-runtime-gpu
         with:
-          version: "1.24.2"
+          version: "1.32.0"
 
       - name: Verify outputs and env exports
         shell: bash
@@ -30,4 +30,4 @@ jobs:
       - name: Re-run is idempotent (cache hit)
         uses: ./setup-onnx-runtime-gpu
         with:
-          version: "1.24.2"
+          version: "1.32.0"
