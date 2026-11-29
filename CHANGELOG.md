@@ -4,6 +4,8 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.53.0] - 2026-11-29
+
 ### Fixed
 
 - `setup-onnx-runtime-gpu` stages ONNX Runtime from the `Microsoft.ML.OnnxRuntime.Gpu.Linux` NuGet package, else the
