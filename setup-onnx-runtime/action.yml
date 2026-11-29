@@ -1,9 +1,10 @@
 name: Setup ONNX Runtime
-description: Download and stage ONNX Runtime libraries for bindings
+description: Stage SHA-256 pinned ONNX Runtime libraries for bindings from NuGet, else PyPI
 inputs:
   ort-version:
-    description: ONNX Runtime version to download
-    required: true
+    description: ONNX Runtime version with committed NuGet and PyPI pins in scripts/checksums.sha256
+    required: false
+    default: "1.32.0"
   dest-dir:
     description: Directory (relative to workspace) where libraries should be copied
     required: true
@@ -24,10 +25,10 @@ runs:
       with:
         path: |
           ${{ runner.temp }}/onnxruntime
-        key: onnx-v2-${{ runner.os }}-${{ inputs.arch-id != '' && inputs.arch-id || runner.arch }}-${{ inputs.ort-version }}
+        key: onnx-v3-${{ runner.os }}-${{ inputs.arch-id != '' && inputs.arch-id || runner.arch }}-${{ inputs.ort-version }}
         restore-keys: |
-          onnx-v2-${{ runner.os }}-${{ inputs.arch-id != '' && inputs.arch-id || runner.arch }}-
-          onnx-v2-${{ runner.os }}-
+          onnx-v3-${{ runner.os }}-${{ inputs.arch-id != '' && inputs.arch-id || runner.arch }}-
+          onnx-v3-${{ runner.os }}-
 
     - name: Prepare ONNX Runtime (Linux)
       if: runner.os == 'Linux'

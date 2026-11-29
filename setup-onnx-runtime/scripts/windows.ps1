@@ -1,6 +1,10 @@
 $OrtVersion = $args[0]
 if ([string]::IsNullOrWhiteSpace($OrtVersion)) { throw "Usage: windows.ps1 <ortVersion> <destDir> [archId] [strategy]" }
 
+if ($OrtVersion -cnotmatch '\A[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\z') {
+  throw "Invalid ONNX Runtime version: $OrtVersion"
+}
+
 $DestDir = $args[1]
 if ([string]::IsNullOrWhiteSpace($DestDir)) { throw "Usage: windows.ps1 <ortVersion> <destDir> [archId] [strategy]" }
 
@@ -20,12 +24,60 @@ $OrtLib = Join-Path $OrtRoot 'lib'
 
 if (-Not (Test-Path $OrtRoot)) {
   Write-Host "Cache miss: Downloading ONNX Runtime $OrtVersion"
-  $Archive = "onnxruntime-win-$ArchId-$OrtVersion.zip"
-  $DownloadPath = Join-Path $env:TEMP $Archive
-  Invoke-WebRequest -Uri "https://github.com/microsoft/onnxruntime/releases/download/v$OrtVersion/$Archive" -OutFile $DownloadPath -UseBasicParsing -MaximumRetryCount 5 -RetryIntervalSec 5
-  New-Item -ItemType Directory -Path $ExtractRoot -Force | Out-Null
-  Expand-Archive -Path $DownloadPath -DestinationPath $ExtractRoot -Force
+  # A custom version needs a trusted manifest with its NuGet package digest.
+  $Checksums = if ($env:ORT_CHECKSUMS_FILE) { $env:ORT_CHECKSUMS_FILE } else { Join-Path $PSScriptRoot 'checksums.sha256' }
+  function Get-OrtPin([string]$Name) {
+    $Pins = @(foreach ($Line in Get-Content -LiteralPath $Checksums -ErrorAction Stop) {
+      $Fields = $Line.Trim() -split '\s+'
+      if ($Fields.Count -ge 2 -and $Fields[1] -ceq $Name) {
+        $Fields[0]
+      }
+    })
+    if ($Pins.Count -ne 1 -or $Pins[0] -cnotmatch '\A[a-f0-9]{64}\z') {
+      throw "Expected exactly one pinned SHA-256 for $Name"
+    }
+    $Pins[0]
+  }
+  # GitHub release downloads of microsoft/onnxruntime have returned 404 since 2026-11-18, and the
+  # onnxruntime PyPI wheel ships no Windows import library to link against, so NuGet is the only
+  # source.
+  $Package = "microsoft.ml.onnxruntime.$OrtVersion.nupkg"
+  $PackagePin = Get-OrtPin $Package
+  $Work = Join-Path $env:TEMP "onnxruntime-nuget-$([guid]::NewGuid().ToString('N'))"
+  New-Item -ItemType Directory -Path $Work -Force | Out-Null
+  try {
+    $PackageZip = Join-Path $Work "$Package.zip"
+    try {
+      Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$OrtVersion/$Package" -OutFile $PackageZip -UseBasicParsing -MaximumRetryCount 5 -RetryIntervalSec 5 -ConnectionTimeoutSeconds 30 -OperationTimeoutSeconds 300 -ErrorAction Stop
+    } catch {
+      throw "NuGet download of $Package failed and the PyPI wheel has no import library to link against: $($_.Exception.Message)"
+    }
+    $ActualDigest = (Get-FileHash -LiteralPath $PackageZip -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+    if ($ActualDigest -cne $PackagePin) {
+      throw "SHA-256 mismatch for ${Package}: expected $PackagePin, observed $ActualDigest"
+    }
+    Write-Host "${Package}: SHA-256 verified"
+    $Unpacked = Join-Path $Work 'package'
+    Expand-Archive -LiteralPath $PackageZip -DestinationPath $Unpacked -Force -ErrorAction Stop
+    $Tree = Join-Path $Work 'tree'
+    New-Item -ItemType Directory -Path (Join-Path $Tree 'lib'), (Join-Path $Tree 'include') -Force | Out-Null
+    Copy-Item -Path (Join-Path $Unpacked "runtimes/win-$ArchId/native/*") -Destination (Join-Path $Tree 'lib') -Force -ErrorAction Stop
+    Copy-Item -Path (Join-Path $Unpacked 'build/native/include/*') -Destination (Join-Path $Tree 'include') -Force -ErrorAction Stop
+    # The wildcard copy takes whatever runtimes/win-<arch>/native holds, so check what linking needs
+    # before the tree becomes the cache.
+    foreach ($Required in @('onnxruntime.dll', 'onnxruntime.lib')) {
+      if (-not (Test-Path -LiteralPath (Join-Path $Tree "lib/$Required") -PathType Leaf)) {
+        throw "$Package has no runtimes/win-$ArchId/native/$Required"
+      }
+    }
+    New-Item -ItemType Directory -Path $ExtractRoot -Force | Out-Null
+    Move-Item -LiteralPath $Tree -Destination $OrtRoot -Force -ErrorAction Stop
+  } finally {
+    Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  Write-Host "Staged ONNX Runtime $OrtVersion (win-$ArchId) from NuGet"
 } else {
+  # The extracted-tree cache does not retain the package for re-verification.
   Write-Host "Cache hit: Using cached ONNX Runtime $OrtVersion"
 }
 

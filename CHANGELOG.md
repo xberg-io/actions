@@ -4,6 +4,34 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `setup-onnx-runtime-gpu` stages ONNX Runtime from the `Microsoft.ML.OnnxRuntime.Gpu.Linux` NuGet package, else the
+  `onnxruntime-gpu` PyPI wheel, each checked against the SHA-256 pin in `scripts/checksums.sha256` (1.32.0 is pinned).
+  github.com/microsoft/onnxruntime release downloads have returned 404 since 2026-11-18, which broke every run; a
+  version without both pins now fails before any download. Only `linux-x64-gpu` is accepted, the one platform the
+  NuGet package ships, and 1.32.0 is a CUDA 13 build that needs CUDA 13 libraries, cuDNN 9 and a CUDA 13 driver.
+  1.24.4 is pinned too, a CUDA 12 build (`libcudart.so.12`, cuDNN 9). Every other version, including the 1.24.2 that
+  existing GPU callers pass (1.24.2 has no `onnxruntime-gpu` PyPI wheel), now fails: move to 1.24.4 to stay on CUDA 12
+  or to 1.32.0 for CUDA 13, and update any hardcoded `onnxruntime-linux-x64-gpu-<version>` path to match.
+- `setup-onnx-runtime` and `setup-onnx-runtime-gpu` bound each download instead of hanging until the job timeout: curl
+  connects within 30 s, each attempt ends after 900 s and no retry starts after 900 s, so a stalled source gives up
+  (and falls back to PyPI) within about 30 minutes. On Windows `Invoke-WebRequest` connects within 30 s and fails
+  after 300 s without data. On Windows a NuGet package without `onnxruntime.dll` and `onnxruntime.lib` for the runner
+  architecture fails before anything is cached.
+- `setup-onnx-runtime` stages ONNX Runtime from the `Microsoft.ML.OnnxRuntime` NuGet package, else the `onnxruntime`
+  PyPI wheel on Linux and macOS, each checked against the SHA-256 pin in `scripts/checksums.sha256`, instead of the
+  github.com/microsoft/onnxruntime archives that return 404. Windows uses NuGet alone, since the wheel has no
+  `onnxruntime.lib` import library. A version without its pins fails before any download.
+- `setup-onnx-runtime` on Linux points `ORT_DYLIB_PATH` at `libonnxruntime.so` and fails when it is missing, instead
+  of the first `libonnxruntime*.so*` match, which could be `libonnxruntime_providers_shared.so`.
+
+### Changed
+
+- `setup-onnx-runtime`'s `ort-version` is optional and defaults to 1.32.0, the version pinned for every platform.
+  macOS x64 stages pinned 1.23.2, the last release Microsoft built for x86_64 macOS, instead of Homebrew's unpinned
+  `onnxruntime`. The cache key moves to `onnx-v3` so trees extracted from the old archives are not restored.
+
 ## [1.52.2] - 2026-11-26
 
 ### Fixed

@@ -18,8 +18,14 @@ if [ -z "$arch_id" ]; then
 fi
 
 case "$arch_id" in
-arm64) ort_arch="arm64" ;;
-x64) ort_arch="x86_64" ;;
+arm64)
+  ort_arch="arm64"
+  nuget_rid="osx-arm64"
+  ;;
+x64)
+  ort_arch="x86_64"
+  nuget_rid="osx-x64"
+  ;;
 *)
   echo "Unsupported macOS arch-id: $arch_id" >&2
   exit 1
@@ -27,24 +33,22 @@ x64) ort_arch="x86_64" ;;
 esac
 echo "Using macOS ONNX Runtime arch: $ort_arch"
 
+# Last Microsoft x86_64 macOS release (1.24 dropped the arch). Self-contained
+# with a macOS 13.4 floor; ort built with api-18 accepts any runtime >= 1.18. ~keep
+if [ "$ort_arch" = "x86_64" ]; then
+  ort_version="1.23.2"
+fi
+
 ort_root="$extract_dir/onnxruntime-osx-${ort_arch}-${ort_version}"
 
 if [ ! -d "$ort_root" ]; then
-  if [ "$ort_arch" = "x86_64" ]; then
-    echo "Installing x86_64 macOS ONNX Runtime via Homebrew"
-    export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
-    brew install --bottle-tag=sonoma onnxruntime || brew install onnxruntime
-    mkdir -p "$ort_root/lib"
-    cp -f "$(brew --prefix onnxruntime)/lib"/libonnxruntime*.dylib "$ort_root/lib/"
-  else
-    echo "Downloading ONNX Runtime ${ort_version} for macOS ${ort_arch}"
-    archive="onnxruntime-osx-${ort_arch}-${ort_version}.tgz"
-    mkdir -p "$extract_dir"
-    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$RUNNER_TEMP/$archive" \
-      "https://github.com/microsoft/onnxruntime/releases/download/v${ort_version}/$archive"
-    tar -xzf "$RUNNER_TEMP/$archive" -C "$extract_dir"
-  fi
+  echo "Cache miss: Downloading ONNX Runtime ${ort_version} for macOS ${ort_arch}"
+  script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+  # A custom version needs a trusted manifest with its NuGet package and PyPI wheel digests. ~keep
+  checksums="${ORT_CHECKSUMS_FILE:-$script_dir/checksums.sha256}"
+  bash "$script_dir/stage-runtime.sh" "$ort_version" "$nuget_rid" "$ort_root" "$checksums"
 else
+  # The extracted-tree cache does not retain the package for re-verification. ~keep
   echo "Cache hit: Using cached ONNX Runtime ${ort_version}"
 fi
 
