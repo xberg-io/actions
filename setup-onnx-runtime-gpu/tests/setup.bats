@@ -221,6 +221,44 @@ LD_LIBRARY_PATH=$root/lib:"
 	[ -z "$(compgen -G "$RUNNER_TEMP/onnxruntime-gpu-stage.*" || true)" ]
 }
 
+@test "should_stage_the_cuda_12_release_1_24_4_from_either_source" {
+	local root
+	root="$(runtime_root 1.24.4)"
+	export INPUT_VERSION=1.24.4
+	prepare_sources 1.24.4
+	run "$SCRIPT"
+	xberg_assert_status 0
+	xberg_assert_output_contains 'Staged ONNX Runtime GPU 1.24.4 (linux-x64) from NuGet'
+	xberg_assert_file "$root/lib/libonnxruntime.so.1.24.4" 'nuget runtime'
+	[ "$(readlink "$root/lib/libonnxruntime.so.1")" = libonnxruntime.so.1.24.4 ]
+	downloads | grep -Fq 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.gpu.linux/1.24.4/microsoft.ml.onnxruntime.gpu.linux.1.24.4.nupkg'
+
+	rm -rf "$root"
+	: >"$GITHUB_ENV"
+	: >"$XBERG_TRACE"
+	export ORT_NUGET_MODE=fail
+	run "$SCRIPT"
+	xberg_assert_status 0
+	xberg_assert_output_contains 'Staged ONNX Runtime GPU 1.24.4 (linux-x64) from PyPI'
+	xberg_assert_file "$root/lib/libonnxruntime.so.1.24.4" 'pypi runtime'
+	xberg_assert_file "$root/lib/libonnxruntime_providers_cuda.so" 'pypi cuda'
+	[ "$(readlink "$root/lib/libonnxruntime.so")" = libonnxruntime.so.1 ]
+	downloads | sed -n 2p | grep -Fq "https://files.pythonhosted.org/packages/aa/bb/$ORT_WHEEL"
+	xberg_assert_github_env "ORT_DYLIB_PATH=$root/lib/libonnxruntime.so
+LD_LIBRARY_PATH=$root/lib:"
+}
+
+@test "committed_manifest_should_pin_1_24_4_from_both_sources" {
+	local manifest="$BATS_TEST_DIRNAME/../scripts/checksums.sha256"
+	grep -Eq '^[a-f0-9]{64}  microsoft\.ml\.onnxruntime\.gpu\.linux\.1\.24\.4\.nupkg$' "$manifest"
+	grep -Eq '^[a-f0-9]{64}  onnxruntime_gpu-1\.24\.4-cp312-cp312-manylinux_[0-9_a-z.]+x86_64\.whl  linux-x64  https://files\.pythonhosted\.org/packages/' "$manifest"
+	export INPUT_VERSION=1.24.2
+	run "$SCRIPT"
+	xberg_assert_status 1
+	xberg_assert_output_contains 'Expected exactly one pinned SHA-256 for microsoft.ml.onnxruntime.gpu.linux.1.24.2.nupkg'
+	xberg_assert_trace_empty
+}
+
 @test "should_refuse_a_version_without_pins_before_any_download" {
 	export INPUT_VERSION=9.9.9
 	run "$SCRIPT"

@@ -7,8 +7,17 @@ permissions:
 
 jobs:
   test:
+    name: test (${{ matrix.version }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: "1.24.4"
+            cudart: libcudart.so.12
+          - version: "1.32.0"
+            cudart: libcudart.so.13
     steps:
       - uses: actions/checkout@v7
 
@@ -16,18 +25,22 @@ jobs:
         id: ort
         uses: ./setup-onnx-runtime-gpu
         with:
-          version: "1.32.0"
+          version: ${{ matrix.version }}
 
       - name: Verify outputs and env exports
         shell: bash
+        env:
+          LIB_DIR: ${{ steps.ort.outputs.lib-dir }}
+          CUDART: ${{ matrix.cudart }}
         run: |
-          test -n "${{ steps.ort.outputs.lib-dir }}"
-          test -d "${{ steps.ort.outputs.lib-dir }}"
+          test -n "$LIB_DIR"
+          test -d "$LIB_DIR"
           # ORT_DYLIB_PATH is set in $GITHUB_ENV; available to the next step.
           test -n "$ORT_DYLIB_PATH"
           test -f "$ORT_DYLIB_PATH"
+          readelf -d "$LIB_DIR/libonnxruntime_providers_cuda.so" | grep -F "Shared library: [$CUDART]"
 
       - name: Re-run is idempotent (cache hit)
         uses: ./setup-onnx-runtime-gpu
         with:
-          version: "1.32.0"
+          version: ${{ matrix.version }}

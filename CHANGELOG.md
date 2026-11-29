@@ -11,6 +11,9 @@ All notable changes to xberg-io/actions are documented in this file.
   github.com/microsoft/onnxruntime release downloads have returned 404 since 2026-11-18, which broke every run; a
   version without both pins now fails before any download. Only `linux-x64-gpu` is accepted, the one platform the
   NuGet package ships, and 1.32.0 is a CUDA 13 build that needs CUDA 13 libraries, cuDNN 9 and a CUDA 13 driver.
+  1.24.4 is pinned too, a CUDA 12 build (`libcudart.so.12`, cuDNN 9). Every other version, including the 1.24.2 that
+  existing GPU callers pass (1.24.2 has no `onnxruntime-gpu` PyPI wheel), now fails: move to 1.24.4 to stay on CUDA 12
+  or to 1.32.0 for CUDA 13, and update any hardcoded `onnxruntime-linux-x64-gpu-<version>` path to match.
 - `setup-onnx-runtime` and `setup-onnx-runtime-gpu` bound each download with a 30 s connect timeout and a 900 s total
   limit (`Invoke-WebRequest -TimeoutSec 900` on Windows), so a stalled transfer fails and retries instead of hanging
   until the job timeout. On Windows a NuGet package without `onnxruntime.dll` and `onnxruntime.lib` for the runner

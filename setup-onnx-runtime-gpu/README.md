@@ -13,14 +13,19 @@ github.com/microsoft/onnxruntime release downloads have returned 404 since 2026-
 
 Set `ORT_GPU_CHECKSUMS_FILE` to a trusted manifest of the same format to stage a version this action does not pin.
 
-The 1.32.0 libraries are CUDA 13 builds: the CUDA execution provider needs `libcudart.so.13`, `libcublas.so.13`, `libcublasLt.so.13`, cuDNN 9 for CUDA 13 and an NVIDIA driver that supports CUDA 13.
+Pinned versions: 1.24.4 and 1.32.0. Any other version, including 1.24.2, fails before any download unless `ORT_GPU_CHECKSUMS_FILE` pins it (1.24.2 has no `onnxruntime-gpu` PyPI wheel to fall back to).
+
+| Version | CUDA | The CUDA execution provider needs                                                                                                                          |
+| ------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.24.4  | 12   | `libcudart.so.12`, `libcublas.so.12`, `libcublasLt.so.12`, `libcurand.so.10`, `libcufft.so.11`, `libcudnn.so.9` and an NVIDIA driver that supports CUDA 12 |
+| 1.32.0  | 13   | `libcudart.so.13`, `libcublas.so.13`, `libcublasLt.so.13`, `libcurand.so.10`, cuDNN 9 for CUDA 13 and an NVIDIA driver that supports CUDA 13               |
 
 ## Inputs
 
-| Name       | Required | Default         | Description                                                          |
-| ---------- | -------- | --------------- | -------------------------------------------------------------------- |
-| `version`  | yes      |                 | ORT version with committed pins, e.g. `1.32.0`.                      |
-| `platform` | no       | `linux-x64-gpu` | Platform identifier; `linux-x64-gpu` is the only supported platform. |
+| Name       | Required | Default         | Description                                                                |
+| ---------- | -------- | --------------- | -------------------------------------------------------------------------- |
+| `version`  | yes      |                 | ORT version with committed pins: `1.24.4` (CUDA 12) or `1.32.0` (CUDA 13). |
+| `platform` | no       | `linux-x64-gpu` | Platform identifier; `linux-x64-gpu` is the only supported platform.       |
 
 ## Outputs
 
