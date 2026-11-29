@@ -250,6 +250,7 @@ PYTHON
 	xberg_assert_github_env ''
 	[ "$(downloads | wc -l | tr -d '[:space:]')" = 2 ]
 	[ "$(downloads | grep -c 'github.com' || true)" = 0 ]
+	[ -z "$(compgen -G "$RUNNER_TEMP/onnxruntime-stage.*" || true)" ]
 }
 
 @test "should_refuse_a_version_without_pins_before_any_download" {

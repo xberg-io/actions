@@ -218,6 +218,7 @@ LD_LIBRARY_PATH=$root/lib:"
 	[ ! -e "$(runtime_root)" ]
 	[ "$(downloads | wc -l | tr -d '[:space:]')" = 2 ]
 	[ "$(downloads | grep -c 'github.com' || true)" = 0 ]
+	[ -z "$(compgen -G "$RUNNER_TEMP/onnxruntime-gpu-stage.*" || true)" ]
 }
 
 @test "should_refuse_a_version_without_pins_before_any_download" {
