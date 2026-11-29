@@ -162,7 +162,7 @@ PYTHON
 LD_LIBRARY_PATH=$root/lib:"
 	xberg_assert_github_output "lib-dir=$root/lib"
 	[ "$(downloads | wc -l | tr -d '[:space:]')" = 1 ]
-	downloads | grep -Fq -e '--proto =https --proto-redir =https --connect-timeout 30 --max-time 900 --retry 5 --retry-delay 5 --retry-all-errors -fsSL'
+	downloads | grep -Fq -e '--proto =https --proto-redir =https --connect-timeout 30 --max-time 900 --retry 5 --retry-delay 5 --retry-max-time 900 --retry-all-errors -fsSL'
 	downloads | grep -Fq 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.gpu.linux/1.32.0/microsoft.ml.onnxruntime.gpu.linux.1.32.0.nupkg'
 	[ -z "$(compgen -G "$RUNNER_TEMP/onnxruntime-gpu-stage.*" || true)" ]
 }

@@ -120,7 +120,7 @@ Describe 'setup-onnx-runtime windows.ps1' {
 
         Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
             $Uri -eq 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.20.1/microsoft.ml.onnxruntime.1.20.1.nupkg' -and
-            $TimeoutSec -eq 900
+            $ConnectionTimeoutSeconds -eq 30 -and $OperationTimeoutSeconds -eq 300
         }
         $output | Should -Contain 'microsoft.ml.onnxruntime.1.20.1.nupkg: SHA-256 verified'
         $output | Should -Contain 'Staged ONNX Runtime 1.20.1 (win-x64) from NuGet'

@@ -14,9 +14,10 @@ All notable changes to xberg-io/actions are documented in this file.
   1.24.4 is pinned too, a CUDA 12 build (`libcudart.so.12`, cuDNN 9). Every other version, including the 1.24.2 that
   existing GPU callers pass (1.24.2 has no `onnxruntime-gpu` PyPI wheel), now fails: move to 1.24.4 to stay on CUDA 12
   or to 1.32.0 for CUDA 13, and update any hardcoded `onnxruntime-linux-x64-gpu-<version>` path to match.
-- `setup-onnx-runtime` and `setup-onnx-runtime-gpu` bound each download with a 30 s connect timeout and a 900 s total
-  limit (`Invoke-WebRequest -TimeoutSec 900` on Windows), so a stalled transfer fails and retries instead of hanging
-  until the job timeout. On Windows a NuGet package without `onnxruntime.dll` and `onnxruntime.lib` for the runner
+- `setup-onnx-runtime` and `setup-onnx-runtime-gpu` bound each download instead of hanging until the job timeout: curl
+  connects within 30 s, each attempt ends after 900 s and no retry starts after 900 s, so a stalled source gives up
+  (and falls back to PyPI) within about 30 minutes. On Windows `Invoke-WebRequest` connects within 30 s and fails
+  after 300 s without data. On Windows a NuGet package without `onnxruntime.dll` and `onnxruntime.lib` for the runner
   architecture fails before anything is cached.
 - `setup-onnx-runtime` stages ONNX Runtime from the `Microsoft.ML.OnnxRuntime` NuGet package, else the `onnxruntime`
   PyPI wheel on Linux and macOS, each checked against the SHA-256 pin in `scripts/checksums.sha256`, instead of the

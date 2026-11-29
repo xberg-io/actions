@@ -51,7 +51,7 @@ bash "$script_dir/verify-archive.sh" "$wheel" "$checksums" --known
 work="$(mktemp -d "${RUNNER_TEMP:?RUNNER_TEMP required}/onnxruntime-gpu-stage.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 # Curl before 7.71 lacks the retry-all-errors option (manylinux_2_28 ships 7.61). ~keep
-curl_options=(--proto '=https' --proto-redir '=https' --connect-timeout 30 --max-time 900 --retry 5 --retry-delay 5)
+curl_options=(--proto '=https' --proto-redir '=https' --connect-timeout 30 --max-time 900 --retry 5 --retry-delay 5 --retry-max-time 900)
 if curl --retry-all-errors --version >/dev/null 2>&1; then
   curl_options+=(--retry-all-errors)
 fi

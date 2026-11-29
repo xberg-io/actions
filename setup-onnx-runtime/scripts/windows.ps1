@@ -48,7 +48,7 @@ if (-Not (Test-Path $OrtRoot)) {
   try {
     $PackageZip = Join-Path $Work "$Package.zip"
     try {
-      Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$OrtVersion/$Package" -OutFile $PackageZip -UseBasicParsing -MaximumRetryCount 5 -RetryIntervalSec 5 -TimeoutSec 900 -ErrorAction Stop
+      Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$OrtVersion/$Package" -OutFile $PackageZip -UseBasicParsing -MaximumRetryCount 5 -RetryIntervalSec 5 -ConnectionTimeoutSeconds 30 -OperationTimeoutSeconds 300 -ErrorAction Stop
     } catch {
       throw "NuGet download of $Package failed and the PyPI wheel has no import library to link against: $($_.Exception.Message)"
     }
