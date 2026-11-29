@@ -28,14 +28,16 @@ BeforeAll {
 
     # Writes a NuGet package fixture with distinct x64 and arm64 payloads and a manifest pinning it.
     function New-OrtPackage {
-        param([string]$Directory, [string]$Version = '1.20.1', [switch]$Unpinned)
+        param([string]$Directory, [string]$Version = '1.20.1', [switch]$Unpinned, [switch]$WithoutImportLibrary)
 
         $tree = Join-Path $Directory 'package-tree'
         foreach ($arch in @('x64', 'arm64')) {
             $native = Join-Path $tree "runtimes/win-$arch/native"
             New-Item -ItemType Directory -Path $native -Force | Out-Null
             Set-Content -LiteralPath (Join-Path $native 'onnxruntime.dll') -Value "$arch dll"
-            Set-Content -LiteralPath (Join-Path $native 'onnxruntime.lib') -Value "$arch lib"
+            if (-not $WithoutImportLibrary) {
+                Set-Content -LiteralPath (Join-Path $native 'onnxruntime.lib') -Value "$arch lib"
+            }
         }
         $include = Join-Path $tree 'build/native/include'
         New-Item -ItemType Directory -Path $include -Force | Out-Null
@@ -167,6 +169,18 @@ Describe 'setup-onnx-runtime windows.ps1' {
         $thrown.Exception.Message | Should -BeLike 'SHA-256 mismatch for microsoft.ml.onnxruntime.1.20.1.nupkg: expected *'
         Test-Path (Join-Path $script:ExtractRoot 'onnxruntime-win-x64-1.20.1') | Should -BeFalse
         Test-Path (Join-Path $script:Workspace 'ort') | Should -BeFalse
+    }
+
+    It 'should_fail_without_caching_a_partial_tree_when_the_package_lacks_the_import_library' {
+        $env:ORT_FIXTURE_PACKAGE = New-OrtPackage -Directory $script:Root -WithoutImportLibrary
+        Mock Invoke-WebRequest { Copy-Item -LiteralPath $env:ORT_FIXTURE_PACKAGE -Destination $OutFile }
+
+        $thrown = { & $script:Script '1.20.1' 'ort' 'ARM64' } | Should -Throw -PassThru
+
+        $thrown.Exception.Message | Should -BeExactly 'microsoft.ml.onnxruntime.1.20.1.nupkg has no runtimes/win-arm64/native/onnxruntime.lib'
+        Test-Path (Join-Path $script:ExtractRoot 'onnxruntime-win-arm64-1.20.1') | Should -BeFalse
+        Test-Path (Join-Path $script:Workspace 'ort') | Should -BeFalse
+        @(Get-ChildItem -Path $script:Root -Filter 'onnxruntime-nuget-*').Count | Should -Be 0
     }
 
     It 'should_fail_without_a_fallback_when_the_nuget_download_fails' {

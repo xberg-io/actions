@@ -63,6 +63,13 @@ if (-Not (Test-Path $OrtRoot)) {
     New-Item -ItemType Directory -Path (Join-Path $Tree 'lib'), (Join-Path $Tree 'include') -Force | Out-Null
     Copy-Item -Path (Join-Path $Unpacked "runtimes/win-$ArchId/native/*") -Destination (Join-Path $Tree 'lib') -Force -ErrorAction Stop
     Copy-Item -Path (Join-Path $Unpacked 'build/native/include/*') -Destination (Join-Path $Tree 'include') -Force -ErrorAction Stop
+    # The wildcard copy takes whatever runtimes/win-<arch>/native holds, so check what linking needs
+    # before the tree becomes the cache.
+    foreach ($Required in @('onnxruntime.dll', 'onnxruntime.lib')) {
+      if (-not (Test-Path -LiteralPath (Join-Path $Tree "lib/$Required") -PathType Leaf)) {
+        throw "$Package has no runtimes/win-$ArchId/native/$Required"
+      }
+    }
     New-Item -ItemType Directory -Path $ExtractRoot -Force | Out-Null
     Move-Item -LiteralPath $Tree -Destination $OrtRoot -Force -ErrorAction Stop
   } finally {
