@@ -188,7 +188,7 @@ PYTHON
 	xberg_assert_file "$GITHUB_WORKSPACE/output/libonnxruntime_providers_shared.so" 'nuget providers'
 	[ "$(sed -n 's/^ORT_DYLIB_PATH=//p' "$GITHUB_ENV")" = "$root/lib/libonnxruntime.so" ]
 	[ "$(downloads | wc -l | tr -d '[:space:]')" = 1 ]
-	downloads | grep -Fq -e '--proto =https --proto-redir =https --retry 5 --retry-delay 5 --retry-all-errors -fsSL'
+	downloads | grep -Fq -e '--proto =https --proto-redir =https --connect-timeout 30 --max-time 900 --retry 5 --retry-delay 5 --retry-all-errors -fsSL'
 	downloads | grep -Fq 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.32.0/microsoft.ml.onnxruntime.1.32.0.nupkg'
 }
 
