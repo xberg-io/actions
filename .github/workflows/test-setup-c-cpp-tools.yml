@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           clang-format --version
-          clang-format --version | grep -q "22\.1\.8"
+          grep -q "22\.1\.8" < <(clang-format --version)
 
       - name: Verify C# nullable types survive a format round-trip
         shell: bash

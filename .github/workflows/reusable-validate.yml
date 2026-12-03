@@ -515,7 +515,7 @@ jobs:
           # would be executed as shell.
           GOLANGCI_LINT_VERSION: ${{ inputs.golangci-lint-version }}
         run: |
-          if ! printf '%s' "$GOLANGCI_LINT_VERSION" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+          if ! grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' <<<"$GOLANGCI_LINT_VERSION"; then
             echo "::error::golangci-lint-version '$GOLANGCI_LINT_VERSION' is not a valid semver tag (expected vX.Y.Z)" >&2
             exit 1
           fi

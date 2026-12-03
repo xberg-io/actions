@@ -462,7 +462,7 @@ jobs:
         run: |
           set -euo pipefail
           name="${RECEIPT##*/}"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qxF "$name"; then
+          if grep -qxF "$name" < <(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); then
             check="$(mktemp -d)"
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir "$check"
             cmp -s "$RECEIPT" "$check/$name" || { echo "::error::$TAG already carries a different $name" >&2; exit 1; }

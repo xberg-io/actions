@@ -41,7 +41,7 @@ jobs:
             echo "expected non-zero exit when INPUT_TAG is missing, got rc=0"
             exit 1
           fi
-          echo "${output}" | grep -q "INPUT_TAG is required" || {
+          grep -q "INPUT_TAG is required" <<<"${output}" || {
             echo "expected error 'INPUT_TAG is required', got: ${output}"
             exit 1
           }
@@ -59,7 +59,7 @@ jobs:
             echo "expected non-zero exit when GITHUB_REPOSITORY is empty, got rc=0"
             exit 1
           fi
-          echo "${output}" | grep -q "GITHUB_REPOSITORY is required" || {
+          grep -q "GITHUB_REPOSITORY is required" <<<"${output}" || {
             echo "expected error 'GITHUB_REPOSITORY is required', got: ${output}"
             exit 1
           }

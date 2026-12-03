@@ -32,7 +32,7 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           allowed='^(bug|fix|feat|docs|chore|refactor|test|ci|perf|build)(\([a-z0-9._-]+\))?: .{8,}$'
-          if echo "$ISSUE_TITLE" | grep -qE "$allowed"; then
+          if grep -qE "$allowed" <<<"$ISSUE_TITLE"; then
             prefix=$(echo "$ISSUE_TITLE" | cut -d: -f1)
             echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
             exit 0

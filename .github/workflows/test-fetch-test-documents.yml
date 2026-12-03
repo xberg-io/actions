@@ -145,7 +145,7 @@ jobs:
             if [ ! -f "$file" ]; then
               echo "::error::included path was not materialised: ${rel}"
               failures=$((failures + 1))
-            elif head -c 64 "$file" | grep -qF "$pointer"; then
+            elif grep -qF "$pointer" < <(head -c 64 "$file"); then
               echo "::error::included path is still an LFS pointer: ${rel}"
               failures=$((failures + 1))
             fi
@@ -153,7 +153,7 @@ jobs:
 
           while IFS= read -r rel; do
             file="test_documents/${rel}"
-            if [ -f "$file" ] && ! head -c 64 "$file" | grep -qF "$pointer"; then
+            if [ -f "$file" ] && ! grep -qF "$pointer" < <(head -c 64 "$file"); then
               echo "::error::excluded path holds real content, so the include scope leaked: ${rel}"
               failures=$((failures + 1))
             fi
