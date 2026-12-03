@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -38,6 +39,12 @@ ALREADY_PUBLISHED_PATTERN = re.compile(
 # (`Xberg.Core.1.2.3.nupkg`), so the Id is matched lazily and the version is anchored as the
 # longest trailing dotted-numeric run, plus an optional SemVer prerelease tag.
 _NUPKG_FILENAME_RE = re.compile(r"^(?P<id>.+?)\.(?P<version>\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?)\.nupkg$")
+
+# nuget.org lists every version it has ingested under a package's flat-container index, which is
+# the same data `dotnet nuget push` would learn only after uploading the whole package. ~keep
+NUGET_ORG_HOSTS = frozenset({"api.nuget.org", "www.nuget.org"})
+FLAT_CONTAINER_INDEX_URL = "https://api.nuget.org/v3-flatcontainer/{package_id}/index.json"
+PUBLISHED_CHECK_TIMEOUT_SECONDS = 30
 
 
 def find_nupkg_files(directory: Path) -> list[Path]:
@@ -59,6 +66,35 @@ def parse_nupkg_version(filename: str) -> str | None:
     """Return the version encoded in an `<Id>.<Version>.nupkg` filename, or None."""
     match = _NUPKG_FILENAME_RE.match(filename)
     return match["version"] if match else None
+
+
+def parse_nupkg_id(filename: str) -> str | None:
+    """Return the package Id encoded in an `<Id>.<Version>.nupkg` filename, or None."""
+    match = _NUPKG_FILENAME_RE.match(filename)
+    return match["id"] if match else None
+
+
+def version_exists_on_source(package_id: str, version: str, source_url: str) -> bool:
+    """Return True when nuget.org already serves this exact package version.
+
+    ~keep `dotnet nuget push --skip-duplicate` still uploads the whole package before the server
+    answers 409. A 75 MB runtime package spent longer than dotnet's 300 s timeout on that upload,
+    so a second run of the same release failed on a package it had already published, and each
+    retry re-sent the same bytes. Asking the flat-container index first turns that case into a
+    sub-second skip. Every failure here returns False so a registry hiccup falls back to the push,
+    whose duplicate handling and the version pre-flight keep it safe.
+    """
+    if urllib.parse.urlparse(source_url).hostname not in NUGET_ORG_HOSTS:
+        return False
+    url = FLAT_CONTAINER_INDEX_URL.format(package_id=package_id.lower())
+    try:
+        with urllib.request.urlopen(  # noqa: S310 - the URL is a fixed https constant
+            url, timeout=PUBLISHED_CHECK_TIMEOUT_SECONDS
+        ) as response:
+            versions = json.loads(response.read().decode()).get("versions", [])
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return False
+    return version in versions
 
 
 DRY_RUN_TAG_MARKER = "-dryrun-"
@@ -298,19 +334,29 @@ def main() -> None:
 
     verify_release_versions(nupkg_files, os.environ.get("INPUT_EXPECTED_VERSION", ""))
 
-    print(f"Publishing {len(nupkg_files)} NuGet package(s)...")
+    skipped = 0
+    pending: list[Path] = []
+    for nupkg in nupkg_files:
+        package_id = parse_nupkg_id(nupkg.name)
+        version = parse_nupkg_version(nupkg.name)
+        if not dry_run and package_id and version and version_exists_on_source(package_id, version, source_url):
+            print(f"  {nupkg.name} already published, skipping")
+            skipped += 1
+            continue
+        pending.append(nupkg)
+
+    print(f"Publishing {len(pending)} NuGet package(s)...")
 
     api_key = None
-    if not dry_run:
+    if not dry_run and pending:
         api_key = _resolve_api_key()
         if api_key is None:
             sys.exit(1)
 
     failed = 0
     published = 0
-    skipped = 0
 
-    for nupkg in nupkg_files:
+    for nupkg in pending:
         name = nupkg.name
         print(f"Publishing {name}...")
 
