@@ -4,6 +4,16 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.53.1] - 2026-12-03
+
+### Fixed
+
+- `publish-nuget` asks nuget.org's flat-container index whether each package version already exists and skips
+  it before uploading. `--skip-duplicate` still uploads the whole package before the server answers 409, and a
+  75 MB runtime package outlived dotnet's 300 s timeout on that upload, so re-running a release failed on a
+  version it had already published and re-sent the same bytes on every retry. Any lookup failure falls back to
+  the push, whose duplicate handling and version pre-flight keep it safe.
+
 ## [1.53.0] - 2026-11-29
 
 ### Fixed
@@ -357,7 +367,6 @@ All notable changes to xberg-io/actions are documented in this file.
   on any other event an untrusted config fails with an error asking the caller to set `MISE_TRUSTED_CONFIG_PATHS`.
 - `setup-mise/scripts/install-tools.sh` installs a version matched against a lock with `MISE_LOCKED=1` even when
   the job did not set it, and rejects a tool name outside mise's character set.
-
 - Give the manual Ruby fixture a discoverable Cargo workspace, register its gem build task, and use
   Ruby 4-compatible Magnus bindings.
 
