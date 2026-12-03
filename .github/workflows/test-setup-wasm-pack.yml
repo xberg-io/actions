@@ -31,7 +31,10 @@ jobs:
 
       - name: Verify installation
         shell: bash
-        run: wasm-pack --version | tee /dev/stderr | grep -q "$(mise current github:rustwasm/wasm-pack)"
+        run: |
+          version="$(wasm-pack --version)"
+          echo "$version" >&2
+          grep -q "$(mise current github:rustwasm/wasm-pack)" <<<"$version"
 
       - name: Setup wasm-pack at another version
         uses: ./setup-wasm-pack
@@ -40,4 +43,7 @@ jobs:
 
       - name: Verify the requested version is first on PATH
         shell: bash
-        run: wasm-pack --version | tee /dev/stderr | grep -q "0.14.0"
+        run: |
+          version="$(wasm-pack --version)"
+          echo "$version" >&2
+          grep -q "0.14.0" <<<"$version"

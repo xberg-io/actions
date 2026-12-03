@@ -23,7 +23,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           allowed='^(feat|fix|docs|chore|refactor|test|ci|perf|build|style|revert)(\(.+\))?!?: .+'
-          if echo "$PR_TITLE" | grep -qE "$allowed"; then
+          if grep -qE "$allowed" <<<"$PR_TITLE"; then
             exit 0
           fi
 
@@ -98,9 +98,9 @@ jobs:
           offending=""
           while IFS= read -r sha; do
             message=$(git log --format=%B -n 1 "$sha")
-            if echo "$message" | grep -qiE 'Co-Authored-By:.*\b(Claude|GPT|Copilot|AI|Anthropic|OpenAI)\b'; then
+            if grep -qiE 'Co-Authored-By:.*\b(Claude|GPT|Copilot|AI|Anthropic|OpenAI)\b' <<<"$message"; then
               offending="$offending\n  $sha: $(git log --format=%s -n 1 "$sha")"
-            elif echo "$message" | grep -qiE 'Generated (by|with).*\b(AI|Claude|GPT|Copilot|Anthropic|OpenAI)\b'; then
+            elif grep -qiE 'Generated (by|with).*\b(AI|Claude|GPT|Copilot|Anthropic|OpenAI)\b' <<<"$message"; then
               offending="$offending\n  $sha: $(git log --format=%s -n 1 "$sha")"
             fi
           done < <(git rev-list "$BASE_SHA".."$HEAD_SHA")

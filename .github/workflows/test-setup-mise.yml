@@ -146,7 +146,7 @@ jobs:
       - name: Verify the control installed its locked version
         shell: bash
         working-directory: setup-mise/tests/fixtures/locked
-        run: yq --version | grep -q "4.54.1"
+        run: grep -q "4.54.1" < <(yq --version)
 
   tools:
     name: Selected tools on ${{ matrix.os }}
@@ -278,7 +278,7 @@ jobs:
           echo "yq: $yq_dir"
           [[ "$MISE_DATA_DIR" == "$RUNNER_TEMP/preinstalled-mise" ]]
           [[ "$yq_dir" == "$RUNNER_TEMP/preinstalled-mise/"* ]]
-          yq --version | grep -q "4.54.1"
+          grep -q "4.54.1" < <(yq --version)
           if mise where jq 2>/dev/null; then
             echo "::error::install-args: yq also installed jq"
             exit 1
@@ -314,8 +314,8 @@ jobs:
             [[ -f "$file" ]] || { echo "::error::$file was not restored"; exit 1; }
           done
           [[ -z "$(git status --porcelain -- .)" ]]
-          yq --version | grep -q "4.54.1"
-          jq --version | grep -q "1.8.2"
+          grep -q "4.54.1" < <(yq --version)
+          grep -q "1.8.2" < <(jq --version)
 
       - name: Setup mise where the ref has no mise.toml either
         id: no-config
@@ -383,7 +383,7 @@ jobs:
           [[ -z "$changes" ]] || { echo "::error::restored files show in git status:"; echo "$changes"; exit 1; }
           [[ "$(git rev-parse --is-shallow-repository)" == "false" ]]
           [[ "$(git rev-list --count --all)" -eq "$HISTORY_BEFORE" ]]
-          (cd setup-mise/tests/fixtures/locked && yq --version | grep -q "4.54.1")
+          (cd setup-mise/tests/fixtures/locked && grep -q "4.54.1" < <(yq --version))
 
   check-toolchain:
     name: check-toolchain on ${{ matrix.os }}

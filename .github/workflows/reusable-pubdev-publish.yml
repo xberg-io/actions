@@ -107,8 +107,9 @@ jobs:
           set -euo pipefail
           test -f "$PACKAGE_DIR/pubspec.yaml" \
             || { echo "::error::$PACKAGE_DIR/pubspec.yaml missing; artifact '$ARTIFACT' is empty or wrong."; exit 1; }
-          if [[ "$REQUIRE_NATIVES" == "true" ]] && ! find "$PACKAGE_DIR/lib/src/native" -type f \
-              \( -name '*.so' -o -name '*.dylib' -o -name '*.dll' \) -print -quit 2>/dev/null | grep -q .; then
+          native_library="$(find "$PACKAGE_DIR/lib/src/native" -type f \
+              \( -name '*.so' -o -name '*.dylib' -o -name '*.dll' \) -print -quit 2>/dev/null || true)"
+          if [[ "$REQUIRE_NATIVES" == "true" && -z "$native_library" ]]; then
             echo "::error::no native libraries under $PACKAGE_DIR/lib/src/native; refusing to publish a Dart package that cannot load."
             exit 1
           fi
