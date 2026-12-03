@@ -53,6 +53,8 @@ jobs:
       - name: Build FFI library via the action
         id: build
         uses: ./build-rust-ffi
+        env:
+          CARGO_TERM_COLOR: always
         with:
           crate-name: fixture-ffi
           manifest-path: fixture/Cargo.toml
@@ -74,6 +76,15 @@ jobs:
           test -f "${{ steps.build.outputs.static-library-path }}"
           test -f "${{ steps.build.outputs.native-static-libs-path }}"
           test -s "${{ steps.build.outputs.native-static-libs-path }}"
+
+      - name: Verify the native-link metadata has no color codes
+        shell: bash
+        run: |
+          record="$(cat "${{ steps.build.outputs.native-static-libs-path }}")"
+          echo "$record"
+          case "$record" in
+            *$'\033'*) echo "native-static-libs.txt holds an escape code"; exit 1 ;;
+          esac
 
       - name: Verify macOS dylib install_name uses @rpath
         if: runner.os == 'macOS'

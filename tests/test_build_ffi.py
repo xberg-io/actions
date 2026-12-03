@@ -1,4 +1,5 @@
 import importlib.util
+import os
 from pathlib import Path
 
 import pytest
@@ -470,3 +471,43 @@ def test_build_config_from_env(monkeypatch):
     assert config.disable_sccache is False
     assert config.cargo_target_dir == "/tmp/cargo"
     assert config.require_static is True
+
+
+def _fake_cargo_that_colors(bin_dir: Path) -> Path:
+    """Install a cargo that records its CARGO_TERM_COLOR and prints the note with color codes when it is always."""
+    seen = bin_dir / "seen-color"
+    cargo = bin_dir / "cargo"
+    cargo.write_text(
+        "#!/bin/sh\n"
+        f'printf %s "$CARGO_TERM_COLOR" > "{seen}"\n'
+        'if [ "$CARGO_TERM_COLOR" = "always" ]; then\n'
+        "  printf '\\033[1m\\033[92mnote\\033[0m: native-static-libs: -lpthread -ldl -lm\\033[0m\\n'\n"
+        "else\n"
+        "  printf 'note: native-static-libs: -lpthread -ldl -lm\\n'\n"
+        "fi\n",
+        encoding="utf-8",
+    )
+    cargo.chmod(0o755)
+    return seen
+
+
+def test_static_metadata_capture_ignores_caller_cargo_color(tmp_path, monkeypatch):
+    seen = _fake_cargo_that_colors(tmp_path)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    monkeypatch.setenv("CARGO_TERM_COLOR", "always")
+
+    log = build_mod._run_cargo_build(["build"], dict(os.environ), capture_static_metadata=True)
+
+    assert build_mod.parse_native_static_libs(log) == "-lpthread -ldl -lm"
+    assert seen.read_text(encoding="utf-8") == "never"
+
+
+def test_plain_build_keeps_caller_cargo_color(tmp_path, monkeypatch):
+    seen = _fake_cargo_that_colors(tmp_path)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    monkeypatch.setenv("CARGO_TERM_COLOR", "always")
+
+    log = build_mod._run_cargo_build(["build"], dict(os.environ))
+
+    assert "\x1b[" in log
+    assert seen.read_text(encoding="utf-8") == "always"
