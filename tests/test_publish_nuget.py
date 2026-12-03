@@ -1,4 +1,5 @@
 import importlib.util
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -130,6 +131,7 @@ def test_main_reports_a_skipped_duplicate_as_a_skip_not_a_publish(tmp_path, monk
 
     duplicate = "warn : Your package was not pushed since it already exists in your source."
     monkeypatch.setattr(nuget_mod, "_run", lambda cmd: (0, duplicate))
+    monkeypatch.setattr(nuget_mod, "version_exists_on_source", lambda *args: False)
     monkeypatch.setenv("INPUT_PACKAGES_DIR", str(tmp_path))
     monkeypatch.setenv("INPUT_DRY_RUN", "false")
     monkeypatch.setenv("INPUT_EXPECTED_VERSION", "1.16.0")
@@ -146,6 +148,7 @@ def test_main_reports_a_real_push_as_published(tmp_path, monkeypatch, capsys):
     _write_packages(tmp_path, ["Xberg.Core.1.16.0.nupkg"])
 
     monkeypatch.setattr(nuget_mod, "_run", lambda cmd: (0, "Your package was pushed."))
+    monkeypatch.setattr(nuget_mod, "version_exists_on_source", lambda *args: False)
     monkeypatch.setenv("INPUT_PACKAGES_DIR", str(tmp_path))
     monkeypatch.setenv("INPUT_DRY_RUN", "false")
     monkeypatch.setenv("INPUT_EXPECTED_VERSION", "1.16.0")
@@ -182,3 +185,90 @@ def test_main_fails_on_a_stale_package_during_a_dry_run(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exc_info:
         nuget_mod.main()
     assert exc_info.value.code == 1
+
+
+def test_parse_nupkg_id_from_a_dotted_id():
+    assert nuget_mod.parse_nupkg_id("Xberg.LiterLlm.runtime.linux-x64.2.8.0.nupkg") == (
+        "Xberg.LiterLlm.runtime.linux-x64"
+    )
+
+
+def _fake_response(payload: bytes):
+    class _Response:
+        def read(self) -> bytes:
+            return payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc_info):
+            return False
+
+    return _Response()
+
+
+def test_version_exists_on_source_reads_the_lowercased_flat_container_index(monkeypatch):
+    """The index path is case-sensitive; a package Id with capitals must still resolve."""
+    requested = []
+
+    def fake_urlopen(url, timeout):
+        requested.append((url, timeout))
+        return _fake_response(b'{"versions": ["2.7.8", "2.8.0"]}')
+
+    monkeypatch.setattr(nuget_mod.urllib.request, "urlopen", fake_urlopen)
+
+    exists = nuget_mod.version_exists_on_source(
+        "Xberg.LiterLlm.runtime.linux-x64", "2.8.0", "https://api.nuget.org/v3/index.json"
+    )
+
+    assert exists is True
+    assert requested == [("https://api.nuget.org/v3-flatcontainer/xberg.literllm.runtime.linux-x64/index.json", 30)]
+
+
+def test_version_exists_on_source_is_false_when_the_version_is_absent(monkeypatch):
+    monkeypatch.setattr(
+        nuget_mod.urllib.request,
+        "urlopen",
+        lambda url, timeout: _fake_response(b'{"versions": ["2.7.8"]}'),
+    )
+
+    assert nuget_mod.version_exists_on_source("Xberg.Core", "2.8.0", "https://api.nuget.org/v3/index.json") is False
+
+
+def test_version_exists_on_source_falls_back_to_the_push_on_an_error(monkeypatch):
+    """A registry hiccup must cost a push attempt, never a skipped package."""
+
+    def failing_urlopen(url, timeout):
+        raise urllib.error.URLError("connection reset")
+
+    monkeypatch.setattr(nuget_mod.urllib.request, "urlopen", failing_urlopen)
+
+    assert nuget_mod.version_exists_on_source("Xberg.Core", "2.8.0", "https://api.nuget.org/v3/index.json") is False
+
+
+def test_version_exists_on_source_does_not_query_a_private_feed(monkeypatch):
+    """The flat-container layout is nuget.org's; another feed's answer would be wrong."""
+    calls = []
+    monkeypatch.setattr(nuget_mod.urllib.request, "urlopen", lambda url, timeout: calls.append(url))
+
+    assert nuget_mod.version_exists_on_source("Xberg.Core", "2.8.0", "https://pkgs.example.com/v3/index.json") is False
+    assert calls == []
+
+
+def test_main_skips_a_package_nuget_org_already_serves(tmp_path, monkeypatch, capsys):
+    """The stall that broke the v2.8.0 re-run: a duplicate upload outlived dotnet's 300 s timeout."""
+    _write_packages(tmp_path, ["Xberg.LiterLlm.runtime.linux-x64.2.8.0.nupkg"])
+
+    monkeypatch.setattr(nuget_mod, "version_exists_on_source", lambda *args: True)
+    monkeypatch.setattr(nuget_mod, "_run", lambda cmd: pytest.fail("an existing version must not be pushed"))
+    monkeypatch.delenv("NUGET_API_KEY", raising=False)
+    monkeypatch.setenv("INPUT_PACKAGES_DIR", str(tmp_path))
+    monkeypatch.setenv("INPUT_DRY_RUN", "false")
+    monkeypatch.setenv("INPUT_EXPECTED_VERSION", "2.8.0")
+
+    nuget_mod.main()
+
+    out = capsys.readouterr().out
+    assert "Xberg.LiterLlm.runtime.linux-x64.2.8.0.nupkg already published, skipping" in out
+    assert "Publishing 0 NuGet package(s)..." in out
+    assert "Published: 0, Failed: 0, Skipped: 1" in out
