@@ -58,6 +58,8 @@ jobs:
       - name: Build Go FFI archive via the action
         id: build
         uses: ./build-go-ffi
+        env:
+          CARGO_TERM_COLOR: always
         with:
           target: x86_64-unknown-linux-gnu
           crate-name: fixture-ffi
@@ -74,3 +76,13 @@ jobs:
           grep -q '\.a' /tmp/contents.txt
           grep -q '\.h' /tmp/contents.txt
           grep -q 'native-static-libs.txt' /tmp/contents.txt
+
+      - name: Verify the native-link metadata has no color codes
+        shell: bash
+        run: |
+          record="$(tar -xzOf "${{ steps.build.outputs.archive-path }}" --wildcards '*native-static-libs.txt')"
+          [ -n "$record" ]
+          echo "$record"
+          case "$record" in
+            *$'\033'*) echo "native-static-libs.txt holds an escape code"; exit 1 ;;
+          esac
