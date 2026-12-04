@@ -9,7 +9,7 @@ inputs:
   platform:
     description: >
       Ruby platform tag for validation (e.g. x86_64-linux, aarch64-linux, arm64-darwin,
-      x86_64-darwin, x64-mingw-ucrt). When non-empty, the compiled gem's platform is
+      arm64-darwin, x64-mingw-ucrt). When non-empty, the compiled gem's platform is
       checked against this value. rake-compiler detects the native platform automatically
       and tags the gem accordingly; this input is primarily for documentation and optional
       validation. When empty (default), native build on the runner without validation.

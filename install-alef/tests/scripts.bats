@@ -63,6 +63,35 @@ teardown() {
 	[ "$(cat "$output_file")" = "" ]
 }
 
+@test "resolve should_return_error_for_intel_macos" {
+	xberg_stub uname '#!/usr/bin/env bash' \
+		'if [ "$1" = "-s" ]; then printf "%s\n" Darwin; else printf "%s\n" x86_64; fi'
+	local output_file="$TEST_ROOT/github-output"
+	: >"$output_file"
+
+	run env PATH="$STUB_BIN:$XBERG_SYS_BIN" GITHUB_OUTPUT="$output_file" \
+		/bin/bash "$BATS_TEST_DIRNAME/../scripts/resolve.sh" 1.2.3
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Intel macOS (x86_64) is not supported"* ]]
+	[ "$(cat "$output_file")" = "" ]
+}
+
+@test "unix should_abort_on_intel_macos_before_any_download_or_cargo_call_for_every_ref" {
+	xberg_stub uname '#!/usr/bin/env bash' \
+		'if [ "$1" = "-s" ]; then printf "%s\n" Darwin; else printf "%s\n" x86_64; fi'
+	xberg_stub curl '#!/usr/bin/env bash' 'echo curl >>"$CALL_LOG"'
+	xberg_stub cargo '#!/usr/bin/env bash' 'echo cargo >>"$CALL_LOG"'
+	local ref
+	for ref in 1.2.3 main; do
+		run env PATH="$STUB_BIN:$XBERG_SYS_BIN" HOME="$TEST_ROOT/home" CALL_LOG="$TEST_ROOT/calls" \
+			/bin/bash "$BATS_TEST_DIRNAME/../scripts/unix.sh" "$ref"
+		[ "$status" -ne 0 ]
+		[[ "$output" == *"Intel macOS (x86_64) is not supported"* ]]
+	done
+	[ ! -e "$TEST_ROOT/calls" ]
+}
+
 @test "unix should_install_release_archive_for_supported_linux_target" {
 	local archive_root="$TEST_ROOT/archive/alef-x86_64-unknown-linux-gnu"
 	mkdir -p "$archive_root"

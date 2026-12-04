@@ -15,11 +15,32 @@ setup() {
 	export INPUT_DRY_RUN=true INPUT_CRATE_NAME=my-crate INPUT_INCLUDE_MACOS_X86_64=false INPUT_INCLUDE_IOS_X86_64=false
 	run /bin/bash "$SCRIPT"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"skip x86_64-apple-darwin (include-macos-x86_64=false)"* ]]
+	[[ "$output" != *"x86_64-apple-darwin"* ]]
 	[[ "$output" == *"ios-sim uses arm64 only"* ]]
 	[[ "$output" == *"would assemble dist/swift-artifactbundle/MyCrate.artifactbundle"* ]]
 	[[ "$output" == *"cargo rustc --locked -p my-crate --release --lib --crate-type staticlib --target aarch64-apple-darwin"* ]]
 	[[ "$output" != *"cargo build"* ]]
+}
+
+@test "should_reject_intel_macos_when_include_macos_x86_64_is_true" {
+	export INPUT_DRY_RUN=true INPUT_CRATE_NAME=my-crate INPUT_INCLUDE_MACOS_X86_64=true
+	run /bin/bash "$SCRIPT"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Intel macOS (x86_64-apple-darwin) is no longer supported"* ]]
+}
+
+@test "should_reject_intel_macos_in_the_requested_targets" {
+	export INPUT_CRATE_NAME=my-crate INPUT_TARGETS="aarch64-apple-darwin,x86_64-apple-darwin"
+	run /bin/bash "$SCRIPT"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Intel macOS is no longer supported"* ]]
+}
+
+@test "should_reject_intel_macos_in_a_newline_separated_targets_list" {
+	export INPUT_CRATE_NAME=my-crate INPUT_TARGETS=$'aarch64-apple-darwin\nx86_64-apple-darwin'
+	run /bin/bash "$SCRIPT"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Intel macOS is no longer supported"* ]]
 }
 
 @test "should_return_error_when_a_target_build_does_not_produce_its_static_library" {
@@ -44,7 +65,10 @@ setup() {
 	export INPUT_CRATE_NAME=my-crate INPUT_LIB_NAME=my_lib INPUT_ARTIFACT_NAME=Kit INPUT_BINARY_TARGET_NAME=KitTarget INPUT_OUTPUT_DIR="$ROOT/dist" INPUT_INCLUDE_MACOS_X86_64=false INPUT_INCLUDE_IOS_X86_64=false
 	run /bin/bash "$SCRIPT"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Skipping x86_64-apple-darwin (include-macos-x86_64=false)"* ]]
+	[[ "$output" != *"x86_64-apple-darwin"* ]]
+	[ ! -e "$ROOT/dist/Kit.artifactbundle/Kit-macos-x86_64" ]
+	run grep -q 'x86_64-apple-macosx' "$ROOT/dist/Kit.artifactbundle/info.json"
+	[ "$status" -eq 1 ]
 	[ "$(grep -o 'supportedTriples' "$ROOT/dist/Kit.artifactbundle/info.json" | wc -l)" -eq 5 ]
 	expected=$(printf 'bundle-path=%s/dist/Kit.artifactbundle\nbundle-zip=%s/dist/Kit.artifactbundle.zip\nchecksum=checksum123' "$ROOT" "$ROOT")
 	[ "$(cat "$GITHUB_OUTPUT")" = "$expected" ]

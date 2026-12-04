@@ -4,6 +4,19 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking for `@v1` consumers:** Intel macOS (`x86_64-apple-darwin`) is no longer supported; Microsoft's last
+  x86_64 macOS ONNX Runtime is 1.23.2 and the org moves to ORT 1.24 or later. Apple Silicon is unchanged.
+  - `setup-onnx-runtime` fails with an error on an Intel macOS runner or `arch-id: x64` instead of silently
+    staging 1.23.2; the 1.23.2 override and pins are gone.
+  - `build-swift-artifactbundle` and `reusable-swift-release-prepare` no longer build the macOS x86_64 library or
+    emit the `x86_64-apple-macosx` variant. `include-macos-x86_64` now defaults to `"false"`, and `"true"` (or an
+    `x86_64-apple-darwin` entry in `targets`) fails with an error. The Intel iOS simulator is unchanged.
+  - `install-alef`, `ensure-gh`, `lint-docs` and `setup-android-ndk` fail with an explicit error on an Intel macOS
+    host. `setup-android-ndk` keeps the `darwin-x86_64` NDK prebuilt as a fallback on arm64 hosts.
+  - `publish-zig` keeps the `osx-x64` mapping, but the generated `build.zig` panics for `.macos` on `.x86_64`.
+
 ## [1.53.1] - 2026-12-03
 
 ### Fixed

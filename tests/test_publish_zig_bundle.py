@@ -55,6 +55,12 @@ def test_should_expose_translated_c_module_in_distributed_build(tmp_path):
     assert (package / "include" / "sample.h").read_text() == "int sample_version(void);\n"
 
 
+def test_should_panic_in_generated_build_for_intel_macos(tmp_path):
+    rendered = (_package(tmp_path) / "build.zig").read_text()
+    assert '.x86_64 => @panic("Intel macOS is not supported"),' in rendered
+    assert '"x86_64-darwin"' not in rendered
+
+
 def test_should_bundle_windows_link_library_alongside_dll(tmp_path):
     package = _package(tmp_path)
     library = package / "lib" / "x86_64-windows-msvc" / "sample_ffi.lib"

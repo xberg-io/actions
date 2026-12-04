@@ -40,7 +40,8 @@ runs:
           Darwin)
             TARGET="aarch64-apple-darwin"
             if [ "$ARCH" = "x86_64" ]; then
-              TARGET="x86_64-apple-darwin"
+              echo "Intel macOS (x86_64) is not supported; xberg-io ships Apple Silicon (arm64) builds only" >&2
+              exit 1
             fi
             ;;
           Linux)

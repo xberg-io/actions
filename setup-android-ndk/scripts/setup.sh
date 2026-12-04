@@ -78,7 +78,8 @@ resolve_host_toolchain() {
     if [[ "${arch}" == "arm64" || "${arch}" == "aarch64" ]]; then
       candidates=("darwin-aarch64" "darwin-arm64" "darwin-x86_64")
     else
-      candidates=("darwin-x86_64")
+      echo "Error: Intel macOS (x86_64) is not supported; xberg-io ships Apple Silicon (arm64) builds only" >&2
+      exit 1
     fi
   else
     if [[ "${arch}" == "aarch64" ]]; then

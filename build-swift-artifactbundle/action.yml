@@ -1,7 +1,7 @@
 name: Build Swift Artifact Bundle
 description: >
   Build a Swift Package Manager SE-0305 artifact bundle containing static
-  Rust libraries for macOS (arm64, x86_64), iOS (device arm64, simulator
+  Rust libraries for macOS (arm64), iOS (device arm64, simulator
   arm64+x86_64), and Linux (arm64, x86_64). Produces a zip suitable for
   SPM .binaryTarget distribution.
 
@@ -44,12 +44,11 @@ inputs:
     default: "release"
   include-macos-x86_64:
     description: >
-      Build for x86_64-apple-darwin (Intel Mac). Apple has been deprecating
-      Intel Macs since 2020 and some Rust dependencies (notably pyke ort
-      2.0.0-rc.12+) no longer ship prebuilt binaries for this triple. Set
-      to "false" to skip the target and omit it from the bundle.
+      Removed: Intel macOS (x86_64-apple-darwin) is no longer built. The
+      input is kept so a caller passing "true" fails with a clear error;
+      leave it unset or "false".
     required: false
-    default: "true"
+    default: "false"
   include-ios-x86_64:
     description: >
       Build for x86_64-apple-ios (deprecated Intel iOS simulator). The

@@ -62,16 +62,20 @@ def test_unexpected_child_success_still_fails_the_github_powershell_step(tmp_pat
     assert "expected install-pester to reject version" in result.stderr
 
 
-def test_intel_macos_chromium_has_locked_node_and_pnpm():
+def test_intel_macos_is_absent_from_the_chromium_matrix_and_the_lock():
     mise = tomllib.loads((ROOT / "mise.toml").read_text())
     lock = tomllib.loads((ROOT / "mise.lock").read_text())
     workflow = yaml.safe_load((ROOT / ".github/workflows/test-setup-chromium.yml").read_text())
-    assert "macos-26-intel" in workflow["jobs"]["test"]["strategy"]["matrix"]["os"]
-    assert "macos-x64" in mise["settings"]["lockfile_platforms"]
+    matrix = workflow["jobs"]["test"]["strategy"]["matrix"]["os"]
+    assert "macos-26" in matrix
+    assert not [os_name for os_name in matrix if "intel" in os_name]
+    assert "macos-arm64" in mise["settings"]["lockfile_platforms"]
+    assert "macos-x64" not in mise["settings"]["lockfile_platforms"]
     for name in ("node", "pnpm"):
         records = [row for row in lock["tools"][name] if row["version"] == mise["tools"][name]]
         assert len(records) == 1
-        assert "platforms.macos-x64" in records[0]
+        assert "platforms.macos-arm64" in records[0]
+        assert "platforms.macos-x64" not in records[0]
 
 
 @pytest.mark.parametrize(

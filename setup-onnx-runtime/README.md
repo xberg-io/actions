@@ -11,14 +11,14 @@ github.com/microsoft/onnxruntime release downloads have returned 404 since 2026-
 | Linux x64     | `Microsoft.ML.OnnxRuntime` NuGet | `onnxruntime` cp312 wheel |
 | Linux arm64   | `Microsoft.ML.OnnxRuntime` NuGet | `onnxruntime` cp312 wheel |
 | macOS arm64   | `Microsoft.ML.OnnxRuntime` NuGet | `onnxruntime` cp312 wheel |
-| macOS x64     | `Microsoft.ML.OnnxRuntime` NuGet | `onnxruntime` cp312 wheel |
 | Windows x64   | `Microsoft.ML.OnnxRuntime` NuGet | none                      |
 | Windows arm64 | `Microsoft.ML.OnnxRuntime` NuGet | none                      |
 
 - The NuGet pin is the SHA-256 of the package whose SHA-512 matches `packageHash` in its catalog entry, from `https://api.nuget.org/v3/registration5-gz-semver2/microsoft.ml.onnxruntime/<version>.json`.
 - The PyPI pin is `digests.sha256` from `https://pypi.org/pypi/onnxruntime/<version>/json`.
 - Windows has no fallback: the PyPI wheel ships no `onnxruntime.lib` import library to link against.
-- macOS x64 always stages 1.23.2, the last release Microsoft built for x86_64 macOS, whatever `ort-version` says.
+
+Intel macOS (x86_64) is not supported: `macos.sh` fails with an error on an x64 `arch-id` or an Intel runner.
 
 Set `ORT_CHECKSUMS_FILE` to a trusted manifest of the same format to stage a version this action does not pin.
 

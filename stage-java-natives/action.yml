@@ -20,7 +20,7 @@ inputs:
   required-classifiers:
     description: >
       Whitespace-separated list of Maven classifiers (e.g. `linux-x86_64
-      linux-aarch64 macos-arm64 macos-x86_64 windows-x86_64 windows-aarch64`)
+      linux-aarch64 macos-arm64 windows-x86_64 windows-aarch64`)
       that MUST be present after staging. The action fails if any are missing.
     required: true
   lib-name:

@@ -75,14 +75,14 @@ RUSTFLAGS=-L $root"
 	xberg_assert_trace_empty
 }
 
-@test "should_stage_the_last_x86_64_macos_release_whatever_version_is_requested" {
-	local root="$RUNNER_TEMP/onnxruntime/onnxruntime-osx-x86_64-1.23.2/lib"
-	mkdir -p "$root"
-	touch "$root/libonnxruntime.1.23.2.dylib"
-	run "$SCRIPT_DIR/macos.sh" 1.32.0 ort x64 system
-	xberg_assert_status 0
-	xberg_assert_lines 'Using macOS ONNX Runtime arch: x86_64' 'Cache hit: Using cached ONNX Runtime 1.23.2'
-	[ "$(grep '^ORT_DYLIB_PATH=' "$GITHUB_ENV")" = "ORT_DYLIB_PATH=$root/libonnxruntime.1.23.2.dylib" ]
+@test "should_reject_intel_macos_before_downloading_anything" {
+	for arch in x64 x86_64; do
+		run "$SCRIPT_DIR/macos.sh" 1.32.0 ort "$arch" system
+		xberg_assert_status 1
+		xberg_assert_output_contains 'Intel macOS (x86_64) is not supported'
+	done
+	[ ! -e "$RUNNER_TEMP/onnxruntime" ]
+	xberg_assert_trace_empty
 }
 
 @test "should_return_error_when_macos_arch_id_is_unsupported" {
@@ -100,7 +100,6 @@ import sys
 
 action = Path(sys.argv[1])
 default, = re.findall(r'(?m)^  ort-version:\n(?:    [^\n]*\n)*?    default: "([^"]+)"$', (action / "action.yml").read_text())
-intel, = re.findall(r'(?m)^  ort_version="([^"]+)"$', (action / "scripts/macos.sh").read_text())
 versions = {default, *re.findall(r'ort-version: "([0-9.]+)"', Path(sys.argv[2]).read_text())}
 names = Counter()
 wheels = []
@@ -119,14 +118,13 @@ for line in (action / "scripts/checksums.sha256").read_text().splitlines():
     else:
         assert re.fullmatch(r"microsoft\.ml\.onnxruntime\.[0-9.]+\.nupkg", fields[1]), line
 assert all(count == 1 for count in names.values()), names
-for version in versions | {intel}:
+for version in versions:
     assert names[f"microsoft.ml.onnxruntime.{version}.nupkg"] == 1, version
 wanted = [(version, rid) for version in versions for rid in ("linux-x64", "linux-arm64", "osx-arm64")]
-wanted.append((intel, "osx-x64"))
 for version, rid in wanted:
     matching = [name for name, row_rid in wheels if row_rid == rid and name.startswith(f"onnxruntime-{version}-")]
     assert len(matching) == 1, (version, rid, matching)
-print(f"{len(names)} pins checked for {sorted(versions | {intel})}")
+print(f"{len(names)} pins checked for {sorted(versions)}")
 PYTHON
 }
 
@@ -220,15 +218,15 @@ PYTHON
 }
 
 @test "should_fall_back_to_the_macos_pypi_wheel_when_the_nuget_package_fails_verification" {
-	local root="$RUNNER_TEMP/onnxruntime/onnxruntime-osx-x86_64-1.23.2"
-	prepare_sources osx-x64 1.23.2 macosx_13_0_x86_64
+	local root="$RUNNER_TEMP/onnxruntime/onnxruntime-osx-arm64-1.32.0"
+	prepare_sources osx-arm64 1.32.0 macosx_14_0_arm64
 	export ORT_NUGET_MODE=tamper
-	run "$SCRIPT_DIR/macos.sh" 1.32.0 output x64
+	run "$SCRIPT_DIR/macos.sh" 1.32.0 output arm64
 	xberg_assert_status 0
-	xberg_assert_output_contains 'SHA-256 mismatch for microsoft.ml.onnxruntime.1.23.2.nupkg'
-	xberg_assert_output_contains 'Staged ONNX Runtime 1.23.2 (osx-x64) from PyPI'
-	xberg_assert_file "$root/lib/libonnxruntime.1.23.2.dylib" 'pypi runtime'
-	[ "$(readlink "$root/lib/libonnxruntime.dylib")" = libonnxruntime.1.23.2.dylib ]
+	xberg_assert_output_contains 'SHA-256 mismatch for microsoft.ml.onnxruntime.1.32.0.nupkg'
+	xberg_assert_output_contains 'Staged ONNX Runtime 1.32.0 (osx-arm64) from PyPI'
+	xberg_assert_file "$root/lib/libonnxruntime.1.32.0.dylib" 'pypi runtime'
+	[ "$(readlink "$root/lib/libonnxruntime.dylib")" = libonnxruntime.1.32.0.dylib ]
 }
 
 @test "should_fail_without_staging_when_the_pypi_wheel_fails_verification" {

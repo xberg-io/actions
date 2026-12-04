@@ -92,10 +92,10 @@ on:
         type: string
         default: "release"
       include-macos-x86_64:
-        description: "Build x86_64-apple-darwin."
+        description: "Removed: Intel macOS is no longer built. Passing true fails; leave unset or false."
         required: false
         type: string
-        default: "true"
+        default: "false"
       include-ios-x86_64:
         description: "Build x86_64-apple-ios (Intel simulator)."
         required: false

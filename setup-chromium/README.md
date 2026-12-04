@@ -57,7 +57,7 @@ None required.
 ## Supported Platforms
 
 - Linux (amd64, arm64)
-- macOS (x64, arm64)
+- macOS (arm64)
 - Windows
 
 ## How It Works

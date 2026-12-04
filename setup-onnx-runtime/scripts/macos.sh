@@ -18,13 +18,16 @@ if [ -z "$arch_id" ]; then
 fi
 
 case "$arch_id" in
+x64 | x86_64)
+  echo "::error::Intel macOS (x86_64) is not supported; xberg-io ships Apple Silicon (arm64) builds only. Microsoft publishes no x86_64 macOS ONNX Runtime from 1.24 on."
+  exit 1
+  ;;
+esac
+
+case "$arch_id" in
 arm64)
   ort_arch="arm64"
   nuget_rid="osx-arm64"
-  ;;
-x64)
-  ort_arch="x86_64"
-  nuget_rid="osx-x64"
   ;;
 *)
   echo "Unsupported macOS arch-id: $arch_id" >&2
@@ -32,12 +35,6 @@ x64)
   ;;
 esac
 echo "Using macOS ONNX Runtime arch: $ort_arch"
-
-# Last Microsoft x86_64 macOS release (1.24 dropped the arch). Self-contained
-# with a macOS 13.4 floor; ort built with api-18 accepts any runtime >= 1.18. ~keep
-if [ "$ort_arch" = "x86_64" ]; then
-  ort_version="1.23.2"
-fi
 
 ort_root="$extract_dir/onnxruntime-osx-${ort_arch}-${ort_version}"
 

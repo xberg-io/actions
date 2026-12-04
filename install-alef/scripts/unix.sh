@@ -25,7 +25,10 @@ detect_target() {
   Darwin)
     case "$arch" in
     arm64) echo "aarch64-apple-darwin" ;;
-    x86_64) echo "x86_64-apple-darwin" ;;
+    x86_64)
+      echo "Error: Intel macOS (x86_64) is not supported; xberg-io ships Apple Silicon (arm64) builds only" >&2
+      return 1
+      ;;
     *)
       echo "Error: unsupported macOS architecture: $arch" >&2
       return 1
@@ -40,8 +43,7 @@ detect_target() {
 }
 
 install_from_release() {
-  local version="$1" target max_attempts=3 attempt=1 wait_time=2
-  target="$(detect_target)"
+  local version="$1" max_attempts=3 attempt=1 wait_time=2
   local url="https://github.com/xberg-io/alef/releases/download/v${version}/alef-${target}.tar.gz"
 
   # ~keep Authenticate the asset download when a token is available. The action already puts
@@ -142,6 +144,8 @@ build_from_source() {
     fi
   fi
 }
+
+target="$(detect_target)"
 
 if [[ "$install_ref" == "main" ]]; then
   build_from_source main

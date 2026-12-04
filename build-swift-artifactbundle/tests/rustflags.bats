@@ -43,10 +43,8 @@ check_target() {
 	for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-unknown-linux-gnu x86_64-unknown-linux-gnu; do
 		check_target "$target" '["-D","warnings","-C","force-unwind-tables=yes"]'
 	done
-	for target in aarch64-apple-darwin x86_64-apple-darwin; do
-		check_target "$target" '["-D","warnings","-C","link-arg=-undefined","-C","link-arg=dynamic_lookup","-C","force-unwind-tables=yes"]'
-	done
-	[ "$(wc -l <"$XBERG_WORK/calls.jsonl")" -eq 7 ]
+	check_target aarch64-apple-darwin '["-D","warnings","-C","link-arg=-undefined","-C","link-arg=dynamic_lookup","-C","force-unwind-tables=yes"]'
+	[ "$(wc -l <"$XBERG_WORK/calls.jsonl")" -eq 6 ]
 	[ "$RUSTFLAGS" = '-D warnings -C link-arg=-undefined -C link-arg=dynamic_lookup -C force-unwind-tables=yes' ]
 }
 
@@ -78,9 +76,9 @@ check_target() {
 
 @test "should_build_only_static_archives_for_every_apple_target" {
 	export RUSTFLAGS='-D warnings'
-	for target in aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
+	for target in aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
 		export EXPECTED_CARGO_COMMAND_JSON='["rustc","--locked","-p","my-crate","--release","--lib","--crate-type","staticlib","--target","'"$target"'"]'
 		check_target "$target" '["-D","warnings"]'
 	done
-	[ "$(wc -l <"$XBERG_WORK/calls.jsonl")" -eq 5 ]
+	[ "$(wc -l <"$XBERG_WORK/calls.jsonl")" -eq 4 ]
 }
