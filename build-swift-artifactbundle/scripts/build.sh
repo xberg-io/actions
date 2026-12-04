@@ -26,7 +26,7 @@ if [[ "$INCLUDE_MACOS_X86_64" == "true" ]]; then
   echo "::error::include-macos-x86_64=true: Intel macOS (x86_64-apple-darwin) is no longer supported; xberg-io ships Apple Silicon (arm64) builds only. Remove the input." >&2
   exit 1
 fi
-if [[ ",${TARGETS// /,}," == *",x86_64-apple-darwin,"* ]]; then
+if [[ ",${TARGETS//[,[:space:]]/,}," == *",x86_64-apple-darwin,"* ]]; then
   echo "::error::targets contains x86_64-apple-darwin: Intel macOS is no longer supported; xberg-io ships Apple Silicon (arm64) builds only." >&2
   exit 1
 fi

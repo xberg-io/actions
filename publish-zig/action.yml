@@ -299,10 +299,11 @@ runs:
 
         # Map Rust RID (build-ffi artifact layout) → Zig target subdir used by the
         # rewritten build.zig at compile time. The downloaded build-ffi artifacts
-        # live under {linux-x64,linux-arm64,osx-arm64,osx-x64,win-x64}/{lib}; the
+        # live under {linux-x64,linux-arm64,osx-arm64,win-x64}/{lib}; the
         # bundled package re-keys them under canonical Rust target triples that
         # Zig's compile-time target switch maps to (see the rewritten build.zig
-        # below).
+        # below). Intel macOS is unsupported: an osx-x64 directory is still copied,
+        # but the generated build.zig panics for .macos on .x86_64.
         mkdir -p "$WORKING_DIR/lib" "$WORKING_DIR/include"
 
         bundled_any=0

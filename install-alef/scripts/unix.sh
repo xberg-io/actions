@@ -43,8 +43,7 @@ detect_target() {
 }
 
 install_from_release() {
-  local version="$1" target max_attempts=3 attempt=1 wait_time=2
-  target="$(detect_target)"
+  local version="$1" max_attempts=3 attempt=1 wait_time=2
   local url="https://github.com/xberg-io/alef/releases/download/v${version}/alef-${target}.tar.gz"
 
   # ~keep Authenticate the asset download when a token is available. The action already puts
@@ -145,6 +144,8 @@ build_from_source() {
     fi
   fi
 }
+
+target="$(detect_target)"
 
 if [[ "$install_ref" == "main" ]]; then
   build_from_source main

@@ -36,6 +36,13 @@ setup() {
 	[[ "$output" == *"Intel macOS is no longer supported"* ]]
 }
 
+@test "should_reject_intel_macos_in_a_newline_separated_targets_list" {
+	export INPUT_CRATE_NAME=my-crate INPUT_TARGETS=$'aarch64-apple-darwin\nx86_64-apple-darwin'
+	run /bin/bash "$SCRIPT"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Intel macOS is no longer supported"* ]]
+}
+
 @test "should_return_error_when_a_target_build_does_not_produce_its_static_library" {
 	xberg_stub rustup 'exit 0'
 	xberg_stub cargo 'exit 0'
