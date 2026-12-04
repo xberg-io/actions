@@ -43,9 +43,7 @@ check_target() {
 	for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-unknown-linux-gnu x86_64-unknown-linux-gnu; do
 		check_target "$target" '["-D","warnings","-C","force-unwind-tables=yes"]'
 	done
-	for target in aarch64-apple-darwin; do
-		check_target "$target" '["-D","warnings","-C","link-arg=-undefined","-C","link-arg=dynamic_lookup","-C","force-unwind-tables=yes"]'
-	done
+	check_target aarch64-apple-darwin '["-D","warnings","-C","link-arg=-undefined","-C","link-arg=dynamic_lookup","-C","force-unwind-tables=yes"]'
 	[ "$(wc -l <"$XBERG_WORK/calls.jsonl")" -eq 6 ]
 	[ "$RUSTFLAGS" = '-D warnings -C link-arg=-undefined -C link-arg=dynamic_lookup -C force-unwind-tables=yes' ]
 }

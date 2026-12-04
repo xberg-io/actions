@@ -67,7 +67,8 @@ setup() {
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"x86_64-apple-darwin"* ]]
 	[ ! -e "$ROOT/dist/Kit.artifactbundle/Kit-macos-x86_64" ]
-	! grep -q 'x86_64-apple-macosx' "$ROOT/dist/Kit.artifactbundle/info.json"
+	run grep -q 'x86_64-apple-macosx' "$ROOT/dist/Kit.artifactbundle/info.json"
+	[ "$status" -eq 1 ]
 	[ "$(grep -o 'supportedTriples' "$ROOT/dist/Kit.artifactbundle/info.json" | wc -l)" -eq 5 ]
 	expected=$(printf 'bundle-path=%s/dist/Kit.artifactbundle\nbundle-zip=%s/dist/Kit.artifactbundle.zip\nchecksum=checksum123' "$ROOT" "$ROOT")
 	[ "$(cat "$GITHUB_OUTPUT")" = "$expected" ]
