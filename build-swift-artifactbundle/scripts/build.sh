@@ -10,7 +10,7 @@ ADDITIONAL_LICENSE_FILES="${INPUT_ADDITIONAL_LICENSE_FILES:-}"
 OUTPUT_DIR="${INPUT_OUTPUT_DIR:-dist/swift-artifactbundle}"
 BUILD_PROFILE="${INPUT_BUILD_PROFILE:-release}"
 ZIG_VERSION="${INPUT_ZIG_VERSION:-0.17.0}"
-INCLUDE_MACOS_X86_64="${INPUT_INCLUDE_MACOS_X86_64:-true}"
+INCLUDE_MACOS_X86_64="${INPUT_INCLUDE_MACOS_X86_64:-false}"
 INCLUDE_IOS_X86_64="${INPUT_INCLUDE_IOS_X86_64:-true}"
 # shellcheck disable=SC2034
 PACKAGE_MANIFEST_PATH="${INPUT_PACKAGE_MANIFEST_PATH:-}"
@@ -21,6 +21,15 @@ DRY_RUN="${INPUT_DRY_RUN:-false}"
 # wall-clock, and keeps the warm cache. ~keep
 TARGETS="${INPUT_TARGETS:-}"
 PREBUILT_LIBS_DIR="${INPUT_PREBUILT_LIBS_DIR:-}"
+
+if [[ "$INCLUDE_MACOS_X86_64" == "true" ]]; then
+  echo "::error::include-macos-x86_64=true: Intel macOS (x86_64-apple-darwin) is no longer supported; xberg-io ships Apple Silicon (arm64) builds only. Remove the input." >&2
+  exit 1
+fi
+if [[ ",${TARGETS// /,}," == *",x86_64-apple-darwin,"* ]]; then
+  echo "::error::targets contains x86_64-apple-darwin: Intel macOS is no longer supported; xberg-io ships Apple Silicon (arm64) builds only." >&2
+  exit 1
+fi
 
 if [[ -z "$LIB_NAME" ]]; then
   LIB_NAME="${CRATE_NAME//-/_}"
@@ -51,11 +60,6 @@ target_dir="${CARGO_TARGET_DIR:-$workspace/target}"
 
 if [[ "$DRY_RUN" == "true" ]]; then
   echo "[dry-run] cargo rustc --locked -p $CRATE_NAME $profile_flag --lib --crate-type staticlib --target aarch64-apple-darwin"
-  if [[ "$INCLUDE_MACOS_X86_64" == "true" ]]; then
-    echo "[dry-run] cargo rustc --locked -p $CRATE_NAME $profile_flag --lib --crate-type staticlib --target x86_64-apple-darwin"
-  else
-    echo "[dry-run] skip x86_64-apple-darwin (include-macos-x86_64=false)"
-  fi
   echo "[dry-run] cargo rustc --locked -p $CRATE_NAME $profile_flag --lib --crate-type staticlib --target aarch64-apple-ios"
   echo "[dry-run] cargo rustc --locked -p $CRATE_NAME $profile_flag --lib --crate-type staticlib --target aarch64-apple-ios-sim"
   if [[ "$INCLUDE_IOS_X86_64" == "true" ]]; then
@@ -88,7 +92,7 @@ fi
 # The full target set, in the order the bundle expects them. `should_build` narrows it when
 # the caller asked for a subset (one job per triple); with TARGETS empty every triple is
 # built, which is the original single-job behaviour. ~keep
-ALL_TARGETS="aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-unknown-linux-gnu x86_64-unknown-linux-gnu"
+ALL_TARGETS="aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-unknown-linux-gnu x86_64-unknown-linux-gnu"
 
 should_build() {
   local triple="$1"
@@ -121,9 +125,6 @@ if [[ -n "$PREBUILT_LIBS_DIR" ]]; then
 else
   echo "=== Adding Rust targets ==="
   apple_targets=(aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim)
-  if [[ "$INCLUDE_MACOS_X86_64" == "true" ]]; then
-    apple_targets+=(x86_64-apple-darwin)
-  fi
   if [[ "$INCLUDE_IOS_X86_64" == "true" ]]; then
     apple_targets+=(x86_64-apple-ios)
   fi
@@ -222,16 +223,6 @@ if should_build aarch64-apple-darwin; then
   prune_target_intermediates aarch64-apple-darwin
 fi
 
-if [[ "$INCLUDE_MACOS_X86_64" == "true" ]] && should_build x86_64-apple-darwin; then
-  echo "Building x86_64-apple-darwin..."
-  # shellcheck disable=SC2086
-  python3 "$script_dir/target_flags.py" x86_64-apple-darwin \
-    cargo rustc --locked -p "$CRATE_NAME" $profile_flag --lib --crate-type staticlib --target x86_64-apple-darwin
-  prune_target_intermediates x86_64-apple-darwin
-else
-  echo "Skipping x86_64-apple-darwin (include-macos-x86_64=false)"
-fi
-
 if should_build aarch64-apple-ios; then
   echo "Building aarch64-apple-ios..."
   # shellcheck disable=SC2086
@@ -298,9 +289,6 @@ fi
 
 echo "=== Creating artifact bundle structure ==="
 mkdir -p "$bundle_dir/$ARTIFACT_NAME-macos-arm64"
-if [[ "$INCLUDE_MACOS_X86_64" == "true" ]]; then
-  mkdir -p "$bundle_dir/$ARTIFACT_NAME-macos-x86_64"
-fi
 mkdir -p "$bundle_dir/$ARTIFACT_NAME-ios-arm64"
 mkdir -p "$bundle_dir/$ARTIFACT_NAME-ios-sim"
 mkdir -p "$bundle_dir/$ARTIFACT_NAME-linux-x86_64"
@@ -309,11 +297,6 @@ mkdir -p "$bundle_dir/$ARTIFACT_NAME-linux-aarch64"
 echo "=== Copying static libraries ==="
 cp "$(lib_for aarch64-apple-darwin)" \
   "$bundle_dir/$ARTIFACT_NAME-macos-arm64/lib${LIB_NAME}.a"
-
-if [[ "$INCLUDE_MACOS_X86_64" == "true" ]]; then
-  cp "$(lib_for x86_64-apple-darwin)" \
-    "$bundle_dir/$ARTIFACT_NAME-macos-x86_64/lib${LIB_NAME}.a"
-fi
 
 cp "$(lib_for aarch64-apple-ios)" \
   "$bundle_dir/$ARTIFACT_NAME-ios-arm64/lib${LIB_NAME}.a"
@@ -350,9 +333,6 @@ fi
 echo "=== Generating info.json ==="
 variants=()
 variants+=("$(printf '{"path": "%s-macos-arm64/lib%s.a", "supportedTriples": ["arm64-apple-macosx"]}' "$ARTIFACT_NAME" "$LIB_NAME")")
-if [[ "$INCLUDE_MACOS_X86_64" == "true" ]]; then
-  variants+=("$(printf '{"path": "%s-macos-x86_64/lib%s.a", "supportedTriples": ["x86_64-apple-macosx"]}' "$ARTIFACT_NAME" "$LIB_NAME")")
-fi
 variants+=("$(printf '{"path": "%s-ios-arm64/lib%s.a", "supportedTriples": ["arm64-apple-ios"]}' "$ARTIFACT_NAME" "$LIB_NAME")")
 if [[ "$INCLUDE_IOS_X86_64" == "true" ]]; then
   variants+=("$(printf '{"path": "%s-ios-sim/lib%s.a", "supportedTriples": ["arm64-apple-ios-simulator", "x86_64-apple-ios-simulator"]}' "$ARTIFACT_NAME" "$LIB_NAME")")

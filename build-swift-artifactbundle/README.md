@@ -1,7 +1,7 @@
 # build-swift-artifactbundle
 
 Build a Swift Package Manager SE-0305 artifact bundle containing static Rust
-libraries for multiple platforms (macOS arm64/x86_64, iOS device/simulator,
+libraries for multiple platforms (macOS arm64, iOS device/simulator,
 Linux arm64/x86_64). The bundle can be distributed via Swift Package Index
 as a `.binaryTarget`.
 
@@ -92,7 +92,6 @@ The artifact bundle is organized by target platform and architecture:
 MyRustLib.artifactbundle/
   info.json
   MyRustLib-macos-arm64/libmy_rust_crate.a
-  MyRustLib-macos-x86_64/libmy_rust_crate.a
   MyRustLib-ios-arm64/libmy_rust_crate.a
   MyRustLib-ios-sim/libmy_rust_crate.a       (fat: arm64 + x86_64)
   MyRustLib-linux-x86_64/libmy_rust_crate.a
@@ -136,12 +135,14 @@ Example `info.json`:
 | Platform      | Target Triple                 | Library                              |
 | ------------- | ----------------------------- | ------------------------------------ |
 | macOS         | `aarch64-apple-darwin`        | `aarch64-apple-darwin/libXXX.a`      |
-| macOS         | `x86_64-apple-darwin`         | `x86_64-apple-darwin/libXXX.a`       |
 | iOS           | `aarch64-apple-ios`           | `aarch64-apple-ios/libXXX.a`         |
 | iOS Simulator | `aarch64-apple-ios-simulator` | arm64 component of fat lib           |
 | iOS Simulator | `x86_64-apple-ios-simulator`  | x86_64 component of fat lib          |
 | Linux         | `aarch64-unknown-linux-gnu`   | `aarch64-unknown-linux-gnu/libXXX.a` |
 | Linux         | `x86_64-unknown-linux-gnu`    | `x86_64-unknown-linux-gnu/libXXX.a`  |
+
+Intel macOS (`x86_64-apple-darwin`) is not built. `include-macos-x86_64` is kept
+only so a caller passing `"true"` fails with a clear error; it defaults to `"false"`.
 
 ## Dry Run
 

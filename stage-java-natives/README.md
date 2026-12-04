@@ -30,7 +30,7 @@ intact at the artifacts-dir root.
 - uses: xberg-io/actions/stage-java-natives@v1
   with:
     resources-dir: packages/java/src/main/resources/natives
-    required-classifiers: linux-x86_64 linux-aarch64 macos-arm64 macos-x86_64 windows-x86_64 windows-aarch64
+    required-classifiers: linux-x86_64 linux-aarch64 macos-arm64 windows-x86_64 windows-aarch64
     lib-name: ts_pack_core_ffi
 ```
 

@@ -66,6 +66,17 @@ setup() {
 	xberg_assert_output "Error: unsupported OS: FreeBSD"
 }
 
+@test "unix should_return_error_without_download_for_intel_macos" {
+	xberg_stub uname 'if [ "$1" = "-s" ]; then printf "%s\n" Darwin; else printf "%s\n" x86_64; fi'
+	xberg_stub_curl_offline
+
+	run env PATH="$(xberg_isolated_path)" HOME="$HOME" \
+		/bin/bash "$BATS_TEST_DIRNAME/../scripts/unix.sh" 2.50.0
+
+	xberg_assert_status 1
+	xberg_assert_output_contains "Intel macOS (x86_64) is not supported"
+}
+
 # ~keep `auth_args` is empty whenever GITHUB_TOKEN is unset, and a bare `"${auth_args[@]}"` on
 # an empty array is an unbound-variable error under `set -u` before bash 4.4 -- /bin/bash on
 # every macOS runner. Running the script under /bin/bash rather than the PATH bash is what makes

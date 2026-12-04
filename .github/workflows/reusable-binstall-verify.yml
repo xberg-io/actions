@@ -39,7 +39,7 @@ on:
         description: >
           JSON array of {os, target} objects to verify. Defaults to the reliable
           cross-platform msvc set. Override to match the targets a repo actually ships
-          (e.g. windows-gnu, or repos without x86_64-apple-darwin) so binstall does not 404.
+          (e.g. windows-gnu, or repos that do not ship every target) so binstall does not 404.
         required: false
         type: string
         default: >-

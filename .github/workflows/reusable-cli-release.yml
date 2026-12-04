@@ -84,7 +84,7 @@ on:
       extra-targets:
         description: >
           JSON array of {os, target} objects for best-effort (continue-on-error)
-          builds — e.g. scarcer runners (x64 macOS, arm64 Windows) a repo wants
+          builds — e.g. scarcer runners (arm64 Windows) a repo wants
           to ship but which must NOT block the release if their runner is
           starved or the build fails. Uploaded only if they succeed. Empty by
           default. Use this instead of adding flaky targets to `targets`, which

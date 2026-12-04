@@ -443,7 +443,7 @@ runs:
           printf '%s\n' '        },'
           printf '%s\n' '        .macos => switch (target.result.cpu.arch) {'
           printf '%s\n' '            .aarch64 => "aarch64-darwin",'
-          printf '%s\n' '            .x86_64 => "x86_64-darwin",'
+          printf '%s\n' '            .x86_64 => @panic("Intel macOS is not supported"),'
           printf '%s\n' '            else => @panic("unsupported macos arch for this package"),'
           printf '%s\n' '        },'
           printf '%s\n' '        .windows => switch (target.result.cpu.arch) {'

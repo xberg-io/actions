@@ -25,7 +25,10 @@ detect_target() {
   Darwin)
     case "$arch" in
     arm64) echo "aarch64-apple-darwin" ;;
-    x86_64) echo "x86_64-apple-darwin" ;;
+    x86_64)
+      echo "Error: Intel macOS (x86_64) is not supported; xberg-io ships Apple Silicon (arm64) builds only" >&2
+      return 1
+      ;;
     *)
       echo "Error: unsupported macOS architecture: $arch" >&2
       return 1

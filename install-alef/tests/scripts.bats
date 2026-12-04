@@ -63,6 +63,20 @@ teardown() {
 	[ "$(cat "$output_file")" = "" ]
 }
 
+@test "resolve should_return_error_for_intel_macos" {
+	xberg_stub uname '#!/usr/bin/env bash' \
+		'if [ "$1" = "-s" ]; then printf "%s\n" Darwin; else printf "%s\n" x86_64; fi'
+	local output_file="$TEST_ROOT/github-output"
+	: >"$output_file"
+
+	run env PATH="$STUB_BIN:$XBERG_SYS_BIN" GITHUB_OUTPUT="$output_file" \
+		/bin/bash "$BATS_TEST_DIRNAME/../scripts/resolve.sh" 1.2.3
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Intel macOS (x86_64) is not supported"* ]]
+	[ "$(cat "$output_file")" = "" ]
+}
+
 @test "unix should_install_release_archive_for_supported_linux_target" {
 	local archive_root="$TEST_ROOT/archive/alef-x86_64-unknown-linux-gnu"
 	mkdir -p "$archive_root"
