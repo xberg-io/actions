@@ -4,6 +4,17 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `build-go-ffi` strips LLVM LTO sections from the packaged static archive. Go's cgo validator
+  rejects an archive that carries them, and a Rust staticlib embeds precompiled `std`'s bitcode
+  even with LTO off. Windows `.lib` archives are rewritten in place; Mach-O and ELF archives use
+  `llvm-objcopy`/`objcopy`, and the action installs `llvm-tools-preview` through `rustup` when the
+  host has neither (macOS runners ship no `llvm-objcopy`). The archive is verified before it is
+  packaged.
+
+## [1.54.0] - 2026-12-04
+
 ### Removed
 
 - **Breaking for `@v1` consumers:** Intel macOS (`x86_64-apple-darwin`) is no longer supported; Microsoft's last

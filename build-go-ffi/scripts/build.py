@@ -144,6 +144,20 @@ def ensure_input(name: str, value: str) -> str:
     return value
 
 
+def strip_lto_bitcode(static_library: Path) -> None:
+    """Remove LLVM LTO sections from the static archive before packaging.
+
+    Go's cgo validator rejects archives that carry LTO bitcode, and a Rust
+    staticlib embeds precompiled std's bitcode even with LTO off.
+    """
+    script = Path(__file__).resolve().with_name("strip_lto_bitcode.sh")
+    if not script.is_file():
+        print(f"Error: LTO stripper not found at {script}", file=sys.stderr)
+        sys.exit(1)
+    print(f"[build-go-ffi] stripping LTO bitcode from {static_library}")
+    subprocess.run(["bash", str(script), str(static_library)], check=True)
+
+
 def stage_artifacts(
     library: Path | None,
     static_library: Path | None,
@@ -211,6 +225,8 @@ def main() -> None:
     if not static_library.is_file():
         print(f"Error: built static library not found at {static_library}", file=sys.stderr)
         sys.exit(1)
+
+    strip_lto_bitcode(static_library)
 
     native_static_libs = release_dir / NATIVE_STATIC_LIBS_FILENAME
     native_static_libs.unlink(missing_ok=True)

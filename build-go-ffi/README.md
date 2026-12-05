@@ -7,7 +7,9 @@ time.
 
 The action expects the caller to have already checked out the repository and
 run `xberg-io/actions/setup-rust@v1` (with the right target installed).
-It does not install any toolchains itself.
+It does not install any toolchains itself, but it does install the Rust
+`llvm-tools-preview` component through `rustup` when it needs `llvm-objcopy`
+and the host has none.
 
 ## Contract for Go `go generate` consumers
 
@@ -24,6 +26,19 @@ Archives produced by this action have a standardized layout for consumption by
    - Download the archive from a GitHub Release for the current `GOOS`/`GOARCH`
    - Unpack into `.lib/{rid}/` (e.g., `.lib/macos-arm64/`)
    - Ensure headers and binaries are present before cgo compilation
+
+## Static archive sanitization
+
+Go's cgo validator rejects a static archive that carries LLVM LTO bitcode, and a
+Rust staticlib embeds precompiled `std`'s bitcode even with `lto = false`. Before
+packaging, the action strips `.llvmbc`, `.llvmcmd`, `.llvm.lto`, `.llvm.cmdline`,
+`__LLVM,__bitcode`, `__LLVM,__cmdline` and `__LLVM,__lto` from the archive and then
+verifies none remains.
+
+Windows `.lib` archives are rewritten in place by `scripts/strip_coff_bitcode.py`;
+Mach-O and ELF archives use `llvm-objcopy` or `objcopy`. When neither is on PATH,
+the action installs `llvm-tools-preview` through `rustup`, so a caller that
+overrode `setup-rust`'s `components` input still gets a Go-linkable archive.
 
 ## Inputs
 
