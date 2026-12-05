@@ -4,6 +4,8 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.54.1] - 2026-12-05
+
 ### Fixed
 
 - `build-go-ffi` strips LLVM LTO sections from the packaged static archive. Go's cgo validator
