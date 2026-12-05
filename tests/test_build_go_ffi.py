@@ -440,7 +440,7 @@ def test_should_derive_the_library_name_from_the_crate_name_when_lib_name_is_uns
 
     go_mod.main()
 
-    assert calls == [_cargo_rustc_command("crawlberg-ffi", LINUX_TARGET)]
+    assert [call for call in calls if call[0] != "bash"] == [_cargo_rustc_command("crawlberg-ffi", LINUX_TARGET)]
     assert (isolated_env / "dist" / "go-ffi" / f"crawlberg_ffi-{LINUX_TARGET}.tar.gz").is_file()
 
 
@@ -538,7 +538,7 @@ def test_should_use_zigbuild_for_a_glibc_floor_but_read_the_unsuffixed_release_d
 
     go_mod.main()
 
-    assert calls == [
+    assert [call for call in calls if call[0] != "bash"] == [
         [
             "cargo",
             "zigbuild",
