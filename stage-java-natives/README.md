@@ -38,6 +38,9 @@ intact at the artifacts-dir root.
 
 - Uses `merge-multiple: true` on the upstream download — every artifact
   shares the `native/{classifier}/{libfile}` layout, so merging is safe.
+- Every `*.so`, versioned `*.so.N`, `*.dylib` and `*.dll` file under a classifier is staged, so a
+  library keeps the runtime it links against (for example `libonnxruntime.so.1`) beside it.
+  Only `lib{lib-name}` has to be present exactly once.
 - The script copies via `shutil.copy2`, preserving mtimes. Existing files in
   the destination are overwritten silently.
 - Verification matches the library by substring on `lib-name`, so it works

@@ -9,8 +9,8 @@ inputs:
   artifacts-dir:
     description: >
       Directory the java-natives-* artifacts were downloaded into. The script
-      walks the tree and treats the parent directory of every `*.so`/`*.dylib`/
-      `*.dll` file as the classifier — i.e. it expects the build-java-natives
+      walks the tree and treats the parent directory of every `*.so`/`*.so.*`/
+      `*.dylib`/`*.dll` file as the classifier — i.e. it expects the build-java-natives
       output layout `native/{classifier}/{libfile}`.
     required: false
     default: "artifacts/java-natives"
