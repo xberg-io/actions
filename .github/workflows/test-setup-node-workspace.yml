@@ -32,7 +32,7 @@ jobs:
           {
             "name": "test-workspace",
             "private": true,
-            "packageManager": "pnpm@12.16.1"
+            "packageManager": "pnpm@12.28.0"
           }
           JSON
           cat > pnpm-lock.yaml << 'YAML'
