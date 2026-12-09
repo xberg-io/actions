@@ -152,8 +152,22 @@ def strip_lto_bitcode(static_library: Path) -> None:
 
     Go's cgo validator rejects archives that carry LTO bitcode, and a Rust
     staticlib embeds precompiled std's bitcode even with LTO off.
+
+    An MSVC ``.lib`` is rewritten by ``strip_coff_bitcode.py`` directly: the
+    shell dispatcher is unnecessary, and on a Windows runner ``bash`` may be
+    the WSL launcher (which is not installed) rather than Git Bash.
     """
-    script = Path(__file__).resolve().with_name("strip_lto_bitcode.sh")
+    script_dir = Path(__file__).resolve().parent
+    if static_library.suffix == ".lib":
+        script = script_dir / "strip_coff_bitcode.py"
+        if not script.is_file():
+            print(f"Error: COFF LTO stripper not found at {script}", file=sys.stderr)
+            sys.exit(1)
+        print(f"[build-go-ffi] stripping LTO bitcode from {static_library}")
+        subprocess.run([sys.executable, str(script), str(static_library)], check=True)
+        return
+
+    script = script_dir / "strip_lto_bitcode.sh"
     if not script.is_file():
         print(f"Error: LTO stripper not found at {script}", file=sys.stderr)
         sys.exit(1)

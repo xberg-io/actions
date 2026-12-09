@@ -4,6 +4,15 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.54.3] - 2026-12-09
+
+### Fixed
+
+- `build-go-ffi` rewrites an MSVC `.lib` with `strip_coff_bitcode.py` directly instead of routing it through
+  `bash`. On a Windows runner `bash` can resolve to the WSL launcher, which is not installed, so the strip step
+  printed the UTF-16 WSL help text and failed every Windows Go FFI build; the COFF rewriter needs neither a shell
+  nor a Unix toolchain.
+
 ## [1.54.2] - 2026-12-09
 
 ### Fixed
