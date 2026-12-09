@@ -4,6 +4,12 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `build-rust-ffi` with `require-static` and `build-go-ffi` run cargo with `CARGO_TERM_COLOR=never` when they capture the
+  `native-static-libs` note. A caller that set `CARGO_TERM_COLOR=always` got color codes in `native-static-libs.txt`,
+  and a Go setup tool that copied the file failed to build. Other cargo steps keep the caller's color setting.
+
 ## [1.54.1] - 2026-12-05
 
 ### Fixed

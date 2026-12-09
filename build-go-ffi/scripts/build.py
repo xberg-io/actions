@@ -72,6 +72,7 @@ def run_cargo_build(crate_name: str, target: str, glibc_version: str = "") -> st
     rustc for the native libraries required by the static archive.
     """
     use_zigbuild = "linux-gnu" in target and glibc_version
+    env: dict[str, str] | None = None
     glibc_suffixed_target = f"{target}.{glibc_version}" if use_zigbuild else target
 
     if use_zigbuild:
@@ -88,6 +89,8 @@ def run_cargo_build(crate_name: str, target: str, glibc_version: str = "") -> st
         ]
         print(f"[build-go-ffi] glibc floor: {glibc_version} (target: {glibc_suffixed_target})")
     else:
+        # rustc colors the native-static-libs note when the caller sets CARGO_TERM_COLOR=always.
+        env = {**os.environ, "CARGO_TERM_COLOR": "never"}
         cmd = [
             "cargo",
             "rustc",
@@ -104,7 +107,7 @@ def run_cargo_build(crate_name: str, target: str, glibc_version: str = "") -> st
         ]
 
     print(f"[build-go-ffi] Running: {' '.join(cmd)}")
-    result = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    result = subprocess.run(cmd, check=True, capture_output=True, text=True, env=env)
     stdout = result.stdout or ""
     stderr = result.stderr or ""
     if stdout:
