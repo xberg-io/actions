@@ -4,6 +4,8 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.54.2] - 2026-12-09
+
 ### Fixed
 
 - `build-rust-ffi` with `require-static` and `build-go-ffi` run cargo with `CARGO_TERM_COLOR=never` when they capture the
