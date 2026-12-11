@@ -4,6 +4,15 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.54.4] - 2026-12-11
+
+### Fixed
+
+- `setup-elixir` no longer offers `https://cdn.hex.pm` as a mirror. The hostname stopped resolving (NXDOMAIN from
+  both 8.8.8.8 and 1.1.1.1) on 2026-12-11, and `erlef/setup-beam` aborts the OTP/Elixir build-index fetch on the
+  network error instead of falling through to the next mirror, so every Elixir job failed even though
+  `https://builds.hex.pm` was healthy.
+
 ## [1.54.3] - 2026-12-09
 
 ### Fixed
