@@ -13,6 +13,8 @@ This script walks the artifacts tree, copies each lib into
 `required-classifiers` has exactly one matching library file — matching meaning
 its name is one of the platform filenames `lib-name` can take and its payload
 starts with a shared-library magic number, so a placeholder cannot pass as a lib.
+Other shared libraries beside it (`*.so`, versioned `*.so.N`) are staged too, so a library keeps
+the runtime it links against in the same directory.
 
 Inputs (env vars):
     INPUT_ARTIFACTS_DIR: source tree containing native/{classifier}/{libfile}
@@ -29,7 +31,9 @@ import shutil
 import sys
 from pathlib import Path
 
-LIB_EXTENSIONS = (".so", ".dylib", ".dll")
+# `*.so.*` takes versioned sonames such as libonnxruntime.so.1: a glob of `*.so` alone drops the
+# runtime a Linux library names in NEEDED, and the jar then fails to load on a host without it. ~keep
+LIB_GLOBS = ("*.so", "*.so.*", "*.dylib", "*.dll")
 
 # Leading bytes of every shared library this action can legitimately stage: ELF (.so), Mach-O in
 # its four byte orders plus the universal-binary header (.dylib), and the DOS stub of a PE image
@@ -57,9 +61,9 @@ def require_env(name: str) -> str:
 
 
 def discover_libs(artifacts_dir: Path) -> list[Path]:
-    libs: list[Path] = []
-    for ext in LIB_EXTENSIONS:
-        libs.extend(artifacts_dir.rglob(f"*{ext}"))
+    libs: set[Path] = set()
+    for pattern in LIB_GLOBS:
+        libs.update(artifacts_dir.rglob(pattern))
     return sorted(libs)
 
 

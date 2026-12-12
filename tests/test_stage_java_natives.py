@@ -126,6 +126,67 @@ def test_discover_libs_should_return_an_empty_list_when_the_tree_holds_no_librar
     assert stage_mod.discover_libs(empty_dir) == []
 
 
+def test_discover_libs_should_find_a_versioned_soname_beside_the_library(tmp_path):
+    artifacts_dir = _make_artifacts_tree(tmp_path, {"linux-x86_64": ["libxberg_ffi.so", "libonnxruntime.so.1"]})
+
+    found = stage_mod.discover_libs(artifacts_dir)
+
+    assert [path.name for path in found] == ["libonnxruntime.so.1", "libxberg_ffi.so"]
+
+
+def test_discover_libs_should_return_a_file_matching_two_patterns_once(tmp_path):
+    artifacts_dir = _make_artifacts_tree(tmp_path, {"linux-x86_64": ["libodd.so.so"]})
+
+    assert [path.name for path in stage_mod.discover_libs(artifacts_dir)] == ["libodd.so.so"]
+
+
+def test_discover_libs_should_ignore_names_that_only_start_with_so(tmp_path):
+    artifacts_dir = _make_artifacts_tree(tmp_path, {"linux-x86_64": ["libxberg_ffi.so"]})
+    (artifacts_dir / "native" / "linux-x86_64" / "notes.source").write_text("text")
+    (artifacts_dir / "native" / "linux-x86_64" / "libxberg_ffi.so1").write_bytes(b"\x7fELF")
+
+    assert [path.name for path in stage_mod.discover_libs(artifacts_dir)] == ["libxberg_ffi.so"]
+
+
+def test_main_should_stage_the_versioned_onnx_runtime_beside_the_library(clean_inputs, monkeypatch, tmp_path):
+    """build-java-natives output for glibc Linux holds libxberg_ffi.so plus the runtime it links."""
+    artifacts_dir = _make_artifacts_tree(
+        tmp_path,
+        {"linux-x86_64": ["libxberg_ffi.so", "libonnxruntime.so.1"], "linux-musl-x86_64": ["libxberg_ffi.so"]},
+    )
+    resources_dir = tmp_path / "resources"
+    monkeypatch.setenv("INPUT_ARTIFACTS_DIR", str(artifacts_dir))
+    monkeypatch.setenv("INPUT_RESOURCES_DIR", str(resources_dir))
+    monkeypatch.setenv("INPUT_REQUIRED_CLASSIFIERS", "linux-x86_64 linux-musl-x86_64")
+    monkeypatch.setenv("INPUT_LIB_NAME", "xberg_ffi")
+
+    stage_mod.main()
+
+    assert sorted(
+        path.relative_to(resources_dir).as_posix() for path in resources_dir.rglob("*") if path.is_file()
+    ) == [
+        "linux-musl-x86_64/libxberg_ffi.so",
+        "linux-x86_64/libonnxruntime.so.1",
+        "linux-x86_64/libxberg_ffi.so",
+    ]
+
+
+def test_main_should_still_require_exactly_one_library_when_a_versioned_soname_is_staged(
+    clean_inputs, monkeypatch, tmp_path, capsys
+):
+    artifacts_dir = _make_artifacts_tree(tmp_path, {"linux-x86_64": ["libonnxruntime.so.1"]})
+    monkeypatch.setenv("INPUT_ARTIFACTS_DIR", str(artifacts_dir))
+    monkeypatch.setenv("INPUT_RESOURCES_DIR", str(tmp_path / "resources"))
+    monkeypatch.setenv("INPUT_REQUIRED_CLASSIFIERS", "linux-x86_64")
+    monkeypatch.setenv("INPUT_LIB_NAME", "xberg_ffi")
+
+    with pytest.raises(SystemExit) as excinfo:
+        stage_mod.main()
+
+    assert excinfo.value.code == 1
+    assert "missing lib for classifier 'linux-x86_64'" in capsys.readouterr().err
+
+
 def test_stage_libs_should_copy_each_library_under_its_parent_directory_name(tmp_path):
     artifacts_dir = _make_artifacts_tree(
         tmp_path,

@@ -4,6 +4,13 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `stage-java-natives` stages versioned shared libraries such as `libonnxruntime.so.1`, not only `*.so`,
+  `*.dylib` and `*.dll`. Before, a Java jar kept the native library and dropped the runtime that library names
+  in `NEEDED`, so the jar failed to load on a Linux host with no matching system copy. The check that each
+  classifier holds exactly one `lib{lib-name}` file is unchanged.
+
 ## [1.54.4] - 2026-12-11
 
 ### Fixed
