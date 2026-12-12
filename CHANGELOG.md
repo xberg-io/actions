@@ -4,6 +4,16 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.54.5] - 2026-12-12
+
+### Fixed
+
+- `stage-java-natives` stages versioned shared libraries (`*.so.*`), so a versioned soname such as
+  `libonnxruntime.so.1` reaches the jar instead of being silently dropped. A file matched by two globs is staged once,
+  and the one-library-per-classifier check is unchanged (#148).
+- The `publish-pypi-tools` test reads the uv version the publisher installs from `mise.toml` instead of hardcoding
+  0.13.9, so a toolchain baseline bump no longer turns main red (#151).
+
 ### Fixed
 
 - `stage-java-natives` stages versioned shared libraries such as `libonnxruntime.so.1`, not only `*.so`,
