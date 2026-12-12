@@ -72,6 +72,7 @@ def run_cargo_build(crate_name: str, target: str, glibc_version: str = "") -> st
     rustc for the native libraries required by the static archive.
     """
     use_zigbuild = "linux-gnu" in target and glibc_version
+    env: dict[str, str] | None = None
     glibc_suffixed_target = f"{target}.{glibc_version}" if use_zigbuild else target
 
     if use_zigbuild:
@@ -88,6 +89,8 @@ def run_cargo_build(crate_name: str, target: str, glibc_version: str = "") -> st
         ]
         print(f"[build-go-ffi] glibc floor: {glibc_version} (target: {glibc_suffixed_target})")
     else:
+        # rustc colors the native-static-libs note when the caller sets CARGO_TERM_COLOR=always.
+        env = {**os.environ, "CARGO_TERM_COLOR": "never"}
         cmd = [
             "cargo",
             "rustc",
@@ -104,7 +107,7 @@ def run_cargo_build(crate_name: str, target: str, glibc_version: str = "") -> st
         ]
 
     print(f"[build-go-ffi] Running: {' '.join(cmd)}")
-    result = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    result = subprocess.run(cmd, check=True, capture_output=True, text=True, env=env)
     stdout = result.stdout or ""
     stderr = result.stderr or ""
     if stdout:
@@ -149,8 +152,22 @@ def strip_lto_bitcode(static_library: Path) -> None:
 
     Go's cgo validator rejects archives that carry LTO bitcode, and a Rust
     staticlib embeds precompiled std's bitcode even with LTO off.
+
+    An MSVC ``.lib`` is rewritten by ``strip_coff_bitcode.py`` directly: the
+    shell dispatcher is unnecessary, and on a Windows runner ``bash`` may be
+    the WSL launcher (which is not installed) rather than Git Bash.
     """
-    script = Path(__file__).resolve().with_name("strip_lto_bitcode.sh")
+    script_dir = Path(__file__).resolve().parent
+    if static_library.suffix == ".lib":
+        script = script_dir / "strip_coff_bitcode.py"
+        if not script.is_file():
+            print(f"Error: COFF LTO stripper not found at {script}", file=sys.stderr)
+            sys.exit(1)
+        print(f"[build-go-ffi] stripping LTO bitcode from {static_library}")
+        subprocess.run([sys.executable, str(script), str(static_library)], check=True)
+        return
+
+    script = script_dir / "strip_lto_bitcode.sh"
     if not script.is_file():
         print(f"Error: LTO stripper not found at {script}", file=sys.stderr)
         sys.exit(1)

@@ -89,3 +89,21 @@ def test_main_strips_before_staging(monkeypatch, tmp_path: Path) -> None:
     build.main()
 
     assert order == ["strip", "stage", "archive"]
+
+
+def test_strip_rewrites_an_msvc_lib_without_a_shell(monkeypatch, tmp_path: Path) -> None:
+    """A Windows runner's `bash` may be the uninstalled WSL stub, not Git Bash."""
+    archive = tmp_path / "demo.lib"
+    archive.write_bytes(b"!<arch>\n")
+    calls: list[list[str]] = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(build.subprocess, "run", fake_run)
+
+    build.strip_lto_bitcode(archive)
+
+    assert calls == [[build.sys.executable, str(_SCRIPTS_DIR / "strip_coff_bitcode.py"), str(archive)]]
+    assert all("bash" not in call for call in calls)

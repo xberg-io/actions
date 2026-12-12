@@ -12,8 +12,11 @@ inputs:
   hexpm-mirrors:
     description: Newline-separated list of Hex package mirrors to try in order
     required: false
+    # ~keep `cdn.hex.pm` stopped resolving on 2026-12-11 (NXDOMAIN from both 8.8.8.8 and
+    # ~keep 1.1.1.1). setup-beam tries this list for the OTP/Elixir build index and aborts on a
+    # ~keep network error instead of falling through, so a dead first mirror fails the whole step
+    # ~keep even though `builds.hex.pm` is healthy. Keep only the host that resolves. ~keep
     default: |
-      https://cdn.hex.pm
       https://builds.hex.pm
 runs:
   using: composite

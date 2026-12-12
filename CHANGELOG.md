@@ -11,6 +11,32 @@ All notable changes to xberg-io/actions are documented in this file.
   in `NEEDED`, so the jar failed to load on a Linux host with no matching system copy. The check that each
   classifier holds exactly one `lib{lib-name}` file is unchanged.
 
+## [1.54.4] - 2026-12-11
+
+### Fixed
+
+- `setup-elixir` no longer offers `https://cdn.hex.pm` as a mirror. The hostname stopped resolving (NXDOMAIN from
+  both 8.8.8.8 and 1.1.1.1) on 2026-12-11, and `erlef/setup-beam` aborts the OTP/Elixir build-index fetch on the
+  network error instead of falling through to the next mirror, so every Elixir job failed even though
+  `https://builds.hex.pm` was healthy.
+
+## [1.54.3] - 2026-12-09
+
+### Fixed
+
+- `build-go-ffi` rewrites an MSVC `.lib` with `strip_coff_bitcode.py` directly instead of routing it through
+  `bash`. On a Windows runner `bash` can resolve to the WSL launcher, which is not installed, so the strip step
+  printed the UTF-16 WSL help text and failed every Windows Go FFI build; the COFF rewriter needs neither a shell
+  nor a Unix toolchain.
+
+## [1.54.2] - 2026-12-09
+
+### Fixed
+
+- `build-rust-ffi` with `require-static` and `build-go-ffi` run cargo with `CARGO_TERM_COLOR=never` when they capture the
+  `native-static-libs` note. A caller that set `CARGO_TERM_COLOR=always` got color codes in `native-static-libs.txt`,
+  and a Go setup tool that copied the file failed to build. Other cargo steps keep the caller's color setting.
+
 ## [1.54.1] - 2026-12-05
 
 ### Fixed

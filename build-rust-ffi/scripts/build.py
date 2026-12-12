@@ -294,6 +294,9 @@ def _run_cargo_build(
 
     try:
         cmd = assemble_cargo_cmd(cargo_args, use_zigbuild, capture_static_metadata)
+        if capture_static_metadata:
+            # rustc colors the native-static-libs note when the caller sets CARGO_TERM_COLOR=always.
+            build_env = {**build_env, "CARGO_TERM_COLOR": "never"}
 
         with subprocess.Popen(
             cmd,

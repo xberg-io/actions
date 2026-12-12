@@ -1,5 +1,6 @@
 import hashlib
 import importlib.util
+import os
 import subprocess
 import tarfile
 from collections.abc import Callable
@@ -168,6 +169,43 @@ def test_should_run_plain_cargo_build_when_no_glibc_floor_is_requested(recorded_
     go_mod.run_cargo_build("xberg-ffi", LINUX_TARGET)
 
     assert recorded_commands == [_cargo_rustc_command("xberg-ffi", LINUX_TARGET)]
+
+
+def _record_subprocess_env(monkeypatch) -> list[dict[str, str] | None]:
+    """Replace subprocess.run with a recorder of the env each cargo call receives (None means inherited)."""
+    seen: list[dict[str, str] | None] = []
+
+    def fake_run(cmd, **kwargs):
+        seen.append(kwargs.get("env"))
+        return subprocess.CompletedProcess(list(cmd), 0, stdout="", stderr="note: native-static-libs: -lm\n")
+
+    monkeypatch.setattr(go_mod.subprocess, "run", fake_run)
+    return seen
+
+
+def test_should_ask_rustc_for_native_static_libs_without_color(monkeypatch):
+    monkeypatch.setenv("CARGO_TERM_COLOR", "always")
+    monkeypatch.setenv("FFI_CALLER_SENTINEL", "kept")
+    seen = _record_subprocess_env(monkeypatch)
+
+    go_mod.run_cargo_build("xberg-ffi", LINUX_TARGET)
+
+    assert len(seen) == 1
+    env = seen[0]
+    assert env is not None
+    assert env["CARGO_TERM_COLOR"] == "never"
+    assert env["FFI_CALLER_SENTINEL"] == "kept"
+    assert env["PATH"] == os.environ["PATH"]
+
+
+def test_should_keep_the_caller_color_on_the_zigbuild_path(monkeypatch):
+    monkeypatch.setenv("CARGO_TERM_COLOR", "always")
+    seen = _record_subprocess_env(monkeypatch)
+
+    go_mod.run_cargo_build("xberg-ffi", LINUX_TARGET, "2.28")
+
+    assert len(seen) == 1
+    assert (seen[0] or os.environ)["CARGO_TERM_COLOR"] == "always"
 
 
 def test_should_run_zigbuild_with_a_suffixed_triple_when_a_glibc_floor_is_requested(recorded_commands):
