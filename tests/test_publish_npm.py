@@ -318,6 +318,7 @@ def test_a_real_publish_failure_still_fails_the_step(tmp_path: Path, monkeypatch
     _make_tgz(tmp_path / "p.tgz", {"name": "@s/p", "version": "1.0.0"})
     _silence_sleep(monkeypatch)
     _record_publishes(monkeypatch, {"p.tgz": (1, "npm error 403 Forbidden")})
+    monkeypatch.setattr(npm_mod, "registry_dist_tag_version", lambda name, tag: None)
     monkeypatch.setattr(npm_mod.urllib.request, "urlopen", _fake_urlopen(200))
 
     with pytest.raises(SystemExit) as exc_info:
@@ -334,7 +335,8 @@ def test_single_directory_publish_survives_a_lagging_registry(
     _record_publishes(monkeypatch)
     monkeypatch.setattr(npm_mod.urllib.request, "urlopen", _fake_urlopen(404))
 
-    npm_mod.publish_package_directory(str(tmp_path), ["--tag", "latest"], dry_run=False)
+    monkeypatch.setattr(npm_mod, "registry_dist_tag_version", lambda name, tag: None)
+    npm_mod.publish_package_directory(str(tmp_path), ["--tag", "latest"], "latest", dry_run=False)
 
     assert "::warning::@s/p-wasm@1.3.2 was accepted by npm" in capsys.readouterr().out
 
@@ -431,7 +433,7 @@ def test_publish_package_directory_refuses_a_stale_manifest(tmp_path: Path, monk
     monkeypatch.setattr(npm_mod, "confirm_registry_presence", lambda identities: [])
 
     with pytest.raises(SystemExit) as exc_info:
-        npm_mod.publish_package_directory(str(pkg), [], dry_run=False, expected_version="1.16.0")
+        npm_mod.publish_package_directory(str(pkg), [], "latest", dry_run=False, expected_version="1.16.0")
 
     assert exc_info.value.code == 1
     assert calls == []
@@ -455,3 +457,49 @@ def test_main_warns_when_expected_version_is_not_supplied(
     npm_mod.main()
 
     assert "::warning::" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "candidate, current, expected",
+    [
+        ("4.0.2", "4.0.3", True),
+        ("4.0.3", "4.0.3", False),
+        ("4.1.0", "4.0.3", False),
+        ("1.2.3-rc.1", "1.2.3", True),
+        ("1.2.3", "1.2.3-rc.1", False),
+        ("1.2.2", "1.2.3-rc.1", True),
+    ],
+)
+def test_version_is_lower(candidate, current, expected):
+    assert npm_mod.version_is_lower(candidate, current) is expected
+
+
+def _stub_registry(monkeypatch, current):
+    monkeypatch.setattr(npm_mod, "registry_dist_tag_version", lambda name, tag: current)
+
+
+def test_guard_refuses_to_move_latest_backwards(monkeypatch):
+    _stub_registry(monkeypatch, "4.0.3")
+    with pytest.raises(SystemExit) as exc_info:
+        npm_mod.assert_no_dist_tag_downgrade([("@scope/pkg", "4.0.2")], "latest", allow_downgrade=False, dry_run=False)
+    assert exc_info.value.code == 1
+
+
+def test_guard_allows_a_newer_version(monkeypatch):
+    _stub_registry(monkeypatch, "4.0.3")
+    npm_mod.assert_no_dist_tag_downgrade([("@scope/pkg", "4.0.4")], "latest", allow_downgrade=False, dry_run=False)
+
+
+def test_guard_allows_an_explicit_downgrade(monkeypatch):
+    _stub_registry(monkeypatch, "4.0.3")
+    npm_mod.assert_no_dist_tag_downgrade([("@scope/pkg", "4.0.2")], "latest", allow_downgrade=True, dry_run=False)
+
+
+def test_guard_skips_dry_runs(monkeypatch):
+    _stub_registry(monkeypatch, "4.0.3")
+    npm_mod.assert_no_dist_tag_downgrade([("@scope/pkg", "4.0.2")], "latest", allow_downgrade=False, dry_run=True)
+
+
+def test_guard_ignores_an_unpublished_package(monkeypatch):
+    _stub_registry(monkeypatch, None)
+    npm_mod.assert_no_dist_tag_downgrade([("@scope/new", "0.1.0")], "latest", allow_downgrade=False, dry_run=False)

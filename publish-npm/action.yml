@@ -36,6 +36,13 @@ inputs:
     description: "Perform a dry run without actually publishing"
     required: false
     default: "false"
+  allow-downgrade:
+    description: >
+      Allow moving the npm dist-tag onto an older version. Refused by default because
+      re-dispatching an older release used to repoint `latest` at it, so a fresh install
+      silently got the older package.
+    required: false
+    default: "false"
   expected-version:
     description: >
       Version of the release being published (a leading `v` is stripped). When set, every
@@ -75,6 +82,7 @@ runs:
         INPUT_ACCESS: ${{ inputs.access }}
         INPUT_PROVENANCE: ${{ inputs.provenance }}
         INPUT_DRY_RUN: ${{ inputs.dry-run }}
+        INPUT_ALLOW_DOWNGRADE: ${{ inputs.allow-downgrade }}
         INPUT_EXPECTED_VERSION: ${{ inputs.expected-version }}
       run: |
         python3 "${GITHUB_ACTION_PATH}/scripts/publish.py"

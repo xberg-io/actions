@@ -378,7 +378,15 @@ def _strip_empty_npm_auth_token() -> None:
             print(f"No _authToken line found in {npmrc_path} (file present, no strip needed)")
 
 
-def publish_package_directory(package_dir: str, flags: list[str], *, dry_run: bool, expected_version: str = "") -> None:
+def publish_package_directory(
+    package_dir: str,
+    flags: list[str],
+    npm_tag: str,
+    *,
+    dry_run: bool,
+    expected_version: str = "",
+    allow_downgrade: bool = False,
+) -> None:
     """Publish a single package from a working directory."""
     pkg_path = Path(package_dir)
     if not pkg_path.is_dir():
@@ -388,6 +396,12 @@ def publish_package_directory(package_dir: str, flags: list[str], *, dry_run: bo
     manifest = json.loads((pkg_path / "package.json").read_text())
     if expected_version:
         assert_artifacts_match_release([(package_dir, manifest.get("version"))], expected_version)
+    assert_no_dist_tag_downgrade(
+        [(manifest.get("name", ""), manifest.get("version", ""))],
+        npm_tag,
+        allow_downgrade=allow_downgrade,
+        dry_run=dry_run,
+    )
 
     print(f"Publishing from directory: {package_dir}")
     exit_code, output = _run_publish_with_retry(["pnpm", "publish", ".", *flags], cwd=pkg_path)
@@ -409,7 +423,13 @@ def publish_package_directory(package_dir: str, flags: list[str], *, dry_run: bo
 
 
 def publish_tgz_directory(
-    packages_dir: str, flags: list[str], npm_tag: str, *, dry_run: bool, expected_version: str = ""
+    packages_dir: str,
+    flags: list[str],
+    npm_tag: str,
+    *,
+    dry_run: bool,
+    expected_version: str = "",
+    allow_downgrade: bool = False,
 ) -> None:
     """Publish every non-stub .tgz under `packages_dir`, then confirm the accepted ones.
 
@@ -434,6 +454,14 @@ def publish_tgz_directory(
             (tgz.name, identity[1] if (identity := read_package_identity(tgz)) else None) for tgz in tgz_files
         ]
         assert_artifacts_match_release(identities, expected_version)
+
+    publishable = [
+        identity
+        for tgz in tgz_files
+        if not (is_platform_package(tgz) and not has_native_binding(tgz))
+        if (identity := read_package_identity(tgz)) is not None
+    ]
+    assert_no_dist_tag_downgrade(publishable, npm_tag, allow_downgrade=allow_downgrade, dry_run=dry_run)
 
     print(f"Publishing {len(tgz_files)} package(s) with tag '{npm_tag}'...")
 
@@ -477,6 +505,84 @@ def publish_tgz_directory(
         sys.exit(1)
 
 
+def parse_semver(version: str) -> tuple[tuple[int, ...], str]:
+    """Split a version into comparable (release tuple, prerelease) parts."""
+    without_build = version.split("+", 1)[0]
+    core, _, prerelease = without_build.partition("-")
+    numbers = [int(part) if part.isdigit() else 0 for part in core.split(".")]
+    while len(numbers) < 3:
+        numbers.append(0)
+    return tuple(numbers[:3]), prerelease
+
+
+def version_is_lower(candidate: str, current: str) -> bool:
+    """Return True when `candidate` sorts before `current` (1.2.3-rc < 1.2.3 < 1.2.4)."""
+    candidate_release, candidate_pre = parse_semver(candidate)
+    current_release, current_pre = parse_semver(current)
+    if candidate_release != current_release:
+        return candidate_release < current_release
+    if candidate_pre == current_pre:
+        return False
+    # A release outranks its own prereleases.
+    if not candidate_pre:
+        return False
+    if not current_pre:
+        return True
+    return candidate_pre < current_pre
+
+
+def registry_dist_tag_version(name: str, tag: str) -> str | None:
+    """Return the version `tag` points at for `name`, or None when it cannot be read."""
+    url = f"https://registry.npmjs.org/{urllib.parse.quote(name, safe='@')}"
+    request = urllib.request.Request(url, headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=REGISTRY_CHECK_TIMEOUT_SECONDS) as response:  # noqa: S310
+            if response.status != HTTP_OK:
+                return None
+            document = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code == HTTP_NOT_FOUND:
+            return None
+        print(f"warning: could not read dist-tags for {name}: {error}", file=sys.stderr)
+        return None
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+        print(f"warning: could not read dist-tags for {name}: {error}", file=sys.stderr)
+        return None
+    tags = document.get("dist-tags") or {}
+    return tags.get(tag)
+
+
+def assert_no_dist_tag_downgrade(
+    packages: list[tuple[str, str]], npm_tag: str, *, allow_downgrade: bool, dry_run: bool
+) -> None:
+    """Refuse to move the dist-tag backwards onto an older version.
+
+    Re-dispatching an older release used to repoint `latest` at it, so a fresh install got
+    the older package while the newer one still existed. The tag is the registry's default
+    install target, so the move is a data-loss-shaped mistake rather than a no-op.
+    """
+    if dry_run:
+        return
+    for name, version in packages:
+        if not name or not version:
+            continue
+        current = registry_dist_tag_version(name, npm_tag)
+        if current is None or not version_is_lower(version, current):
+            continue
+        message = (
+            f"{name}@{version} is older than {name}@{current}, which the '{npm_tag}' dist-tag points at now; "
+            "publishing it would move the tag backwards"
+        )
+        if allow_downgrade:
+            print(f"warning: {message}; allow-downgrade is set, continuing")
+            continue
+        print(
+            f"error: {message}. Publish a newer version, or set allow-downgrade to move the tag deliberately.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+
 def main() -> None:
     packages_dir = os.environ.get("INPUT_PACKAGES_DIR", "")
     package_dir = os.environ.get("INPUT_PACKAGE_DIR", "")
@@ -484,6 +590,7 @@ def main() -> None:
     access = os.environ.get("INPUT_ACCESS", "public")
     provenance = os.environ.get("INPUT_PROVENANCE", "true").lower() == "true"
     dry_run = os.environ.get("INPUT_DRY_RUN", "false").lower() == "true"
+    allow_downgrade = os.environ.get("INPUT_ALLOW_DOWNGRADE", "false").lower() == "true"
     expected_version = normalize_release_version(os.environ.get("INPUT_EXPECTED_VERSION", ""))
 
     if not expected_version:
@@ -495,9 +602,23 @@ def main() -> None:
     flags = build_publish_flags(access, npm_tag, provenance, dry_run)
 
     if mode == "dir":
-        publish_package_directory(package_dir, flags, dry_run=dry_run, expected_version=expected_version)
+        publish_package_directory(
+            package_dir,
+            flags,
+            npm_tag,
+            dry_run=dry_run,
+            expected_version=expected_version,
+            allow_downgrade=allow_downgrade,
+        )
     else:
-        publish_tgz_directory(packages_dir, flags, npm_tag, dry_run=dry_run, expected_version=expected_version)
+        publish_tgz_directory(
+            packages_dir,
+            flags,
+            npm_tag,
+            dry_run=dry_run,
+            expected_version=expected_version,
+            allow_downgrade=allow_downgrade,
+        )
 
 
 if __name__ == "__main__":
