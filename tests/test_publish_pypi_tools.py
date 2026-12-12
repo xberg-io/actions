@@ -3,12 +3,17 @@
 import os
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# The publisher installs the uv version its own config pins, so the expectation follows
+# `mise.toml` instead of a hardcoded release that every baseline bump outdates.
+OWNER_UV = tomllib.loads((ROOT / "mise.toml").read_text())["tools"]["uv"]
 
 
 def _write_mise_stub(directory: Path) -> Path:
@@ -77,9 +82,9 @@ def test_publisher_installs_uv_locked_from_its_owner_config(artifact_job, caller
         assert trace.read_text().splitlines() == [f"{caller}|1|install uv"]
         expected_path = "/selected/uv/bin\n"
     else:
-        assert trace.read_text().splitlines() == [f"{ROOT.resolve()}|1|install uv@0.13.9"]
+        assert trace.read_text().splitlines() == [f"{ROOT.resolve()}|1|install uv@{OWNER_UV}"]
         assert "uv is not declared" in result.stdout
-        expected_path = "/selected/uv@0.13.9/bin\n"
+        expected_path = f"/selected/uv@{OWNER_UV}/bin\n"
     assert Path(env["GITHUB_PATH"]).read_text() == expected_path
     assert sorted(path.name for path in caller.iterdir()) == (
         ["dist", "mise.lock", "mise.toml"] if caller_pin else ["dist"]
