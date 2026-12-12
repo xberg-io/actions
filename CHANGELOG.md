@@ -4,6 +4,14 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.54.6] - 2026-12-12
+
+### Fixed
+
+- `publish-npm` refuses to move a dist-tag onto an older version. Re-dispatching an older release repointed `latest`
+  at it, so a fresh install got the older package while the newer one still existed; the action now reads the
+  registry's current target and fails before the first publish unless `allow-downgrade` is set (#150).
+
 ## [1.54.5] - 2026-12-12
 
 ### Fixed
