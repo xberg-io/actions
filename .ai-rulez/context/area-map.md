@@ -10,4 +10,4 @@ x-ai-rulez:
 
 ## Area Map
 
-`<name>/action.yml`: additive public inputs/outputs at `@v1`; never rename/remove. Log changes in CHANGELOG.md `## [Unreleased]`. Workflows: `.github/workflows/`; tests: `tests/`, `bats-lib/`, `<action>/tests/`. Skills: `testing-conventions` (tests), `release-workflow` (versions/floating major tag).
+`<name>/action.yml`: additive public inputs/outputs at `@v1`; never rename/remove. Log changes in CHANGELOG.md `## [Unreleased]`. Workflows: `.github/workflows/`; tests: `tests/`, `bats-lib/`, `<action>/tests/`. Skills: `testing-conventions`, `release-workflow`.
