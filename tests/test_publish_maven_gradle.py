@@ -62,6 +62,10 @@ def _stub_gradle(bin_dir: Path) -> None:
             """\
             #!/usr/bin/env bash
             set -euo pipefail
+            if [[ -n "${GRADLE_FAILURE:-}" ]]; then
+              printf '%s: %s\\n' "$*" "${GRADLE_FAILURE}" >&2
+              exit 1
+            fi
             for arg in "$@"; do
               if [[ "${arg}" == "properties" ]]; then
                 printf 'version: %s\\n' "${PROPERTIES_VERSION:-unspecified}"
@@ -90,6 +94,7 @@ def _execute(
     pom_version: str | None = PROJECT_VERSION,
     gradle_properties: str | None = None,
     stale_pom_version: str | None = None,
+    gradle_failure: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Execute the action's own verify step against a stub Gradle in a throwaway project."""
     project = tmp_path / "packages" / "kotlin-android"
@@ -111,6 +116,7 @@ def _execute(
         "INPUT_EXPECTED_VERSION": expected_version,
         "PROPERTIES_VERSION": properties_version,
         "POM_VERSION": pom_version or "",
+        "GRADLE_FAILURE": gradle_failure or "",
         "POM_CONTENT": POM_TEMPLATE.format(version=pom_version) if pom_version else "",
     }
     return subprocess.run(
@@ -151,6 +157,19 @@ def test_a_project_no_source_can_report_a_version_for_still_fails(tmp_path):
     result = _execute(tmp_path, expected_version=PROJECT_VERSION, pom_version=None)
 
     assert result.returncode == 1
+    assert "could not be determined" in result.stdout
+
+
+def test_a_failing_gradle_shows_why_the_version_could_not_be_determined(tmp_path):
+    """Gradle's own errors were discarded, so a failed release could only be retried blind."""
+    failure = "Could not resolve com.vanniktech.maven.publish:0.37.0"
+
+    result = _execute(tmp_path, expected_version=PROJECT_VERSION, gradle_failure=failure)
+
+    assert result.returncode == 1
+    errors = [line for line in result.stdout.splitlines() if failure in line]
+    assert any("properties" in line for line in errors), result.stdout
+    assert any("alefGeneratePomFiles" in line for line in errors), result.stdout
     assert "could not be determined" in result.stdout
 
 

@@ -175,12 +175,15 @@ runs:
         # gradle.properties is the cheap, exact source when the project uses it. Build scripts
         # (build.gradle/.kts) cannot be parsed reliably by grep, so fall back to asking Gradle
         # itself — `gradle properties -q` prints a `version: <x>` line for the resolved project.
+        # ~keep Gradle's errors are kept and printed when no version can be read: discarded, a transient
+        # ~keep plugin-resolution failure and a broken build script look identical.
+        gradle_log=$(mktemp -t alef-gradle-probe.XXXXXX)
         version=""
         if [[ -f gradle.properties ]]; then
           version=$(grep -E '^[[:space:]]*version[[:space:]]*=' gradle.properties | head -1 | cut -d= -f2- | tr -d " \"'" || true)
         fi
         if [[ -z "$version" || "$version" == "unspecified" ]]; then
-          version=$(gradle properties -q "${gradle_flags[@]}" 2>/dev/null | grep -E '^version:' | head -1 | cut -d: -f2- | tr -d " \"'" || true)
+          version=$(gradle properties -q "${gradle_flags[@]}" 2>>"$gradle_log" | grep -E '^version:' | head -1 | cut -d: -f2- | tr -d " \"'" || true)
         fi
 
         # ~keep Neither source above can see a version declared only in the vanniktech plugin's
@@ -200,7 +203,7 @@ runs:
             }
         }
         INIT_SCRIPT
-          gradle -q -I "$init_script" alefGeneratePomFiles "${gradle_flags[@]}" >/dev/null 2>&1 || true
+          gradle -q -I "$init_script" alefGeneratePomFiles "${gradle_flags[@]}" >>"$gradle_log" 2>&1 || true
           rm -f "$init_script"
           version=$(python3 -c '
         import glob
@@ -218,6 +221,10 @@ runs:
         fi
 
         if [[ -z "$version" || "$version" == "unspecified" ]]; then
+          if [[ -s "$gradle_log" ]]; then
+            echo "Last 100 lines of Gradle output from reading the version:"
+            tail -n 100 "$gradle_log"
+          fi
           echo "::error::expected-version ${expected} was supplied but the version this project would publish could not be determined in ${WORKING_DIR} (no version in gradle.properties, 'gradle properties -q' reported none, and no single version could be read from a generated POM), so the artifact cannot be verified"
           exit 1
         fi
