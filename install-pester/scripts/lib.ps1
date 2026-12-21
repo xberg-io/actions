@@ -20,7 +20,7 @@ function Test-PesterVersionString {
 
   # Mirrors normalize_version() in install-bats/scripts/install.sh, minus its "latest" branch.
   # A floating version cannot appear in checksums.tsv, so accepting one would mean running
-  # unverified bytes -- exactly the gap this action exists to close.
+  # unverified bytes — exactly the gap this action exists to close.
   #
   # \A and \z rather than ^ and $: in .NET, `$` also matches immediately before a trailing
   # newline, so "6.2.0`n" would satisfy an anchored ^...$ pattern and then flow into

@@ -46,7 +46,7 @@ runs:
       run: |
         "$GITHUB_ACTION_PATH/scripts/unix.sh" "$ALEF_INSTALL_REF"
 
-    # No Windows cache: actions/cache misplaces home-dir paths on restore, so
+    # No Windows cache: actions/cache misplaces home-directory paths on restore, so
     # cache-hit jobs failed with "alef command not found". Always install fresh.
     - name: Install Alef (Windows)
       if: runner.os == 'Windows'

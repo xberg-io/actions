@@ -31,7 +31,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, NoReturn
 
 sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
 sys.stderr.reconfigure(line_buffering=True)  # type: ignore[union-attr]
@@ -228,7 +228,7 @@ def assert_crates_match_release(crate_versions: list[tuple[str, str | None]], ex
         sys.exit(1)
 
     # ~keep The unreadable guard above exits on any None, so every entry is non-None here;
-    # re-bound into a narrowed list so the declared type says so rather than suppressing it.
+    # bound again into a narrowed list so the declared type says so rather than suppressing it.
     verified: list[tuple[str, str]] = [(c, v) for c, v in crate_versions if v is not None]
     mismatched = sorted(
         f"{crate} carries {crate_version}"
@@ -678,6 +678,24 @@ def _dry_run_all(crates: list[str], manifest_args: list[str], manifests: list[st
         sys.exit(exit_code)
 
 
+def _fail_for_new_crates(crates: list[str]) -> NoReturn:
+    """Explain the manual first publish that Trusted Publishing cannot do, then exit."""
+    names = " ".join(crates)
+    print(
+        "\nERROR: the following crate(s) have never been published and cannot be "
+        "created by a Trusted Publishing (OIDC) token:\n"
+        f"  {names}\n\n"
+        "crates.io requires the *first* publish of a new crate to be done once, "
+        "manually, by a maintainer holding a classic API token. After that, every "
+        "subsequent release publishes automatically via OIDC. To bootstrap each "
+        "crate above, run locally with a token that has publish-new scope:\n"
+        f"  CARGO_REGISTRY_TOKEN=<classic-token> cargo publish -p <crate> --allow-dirty\n\n"
+        "Then re-run this release; the crate will be recognized and published via OIDC.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+
 def main() -> None:
     crates_input = os.environ.get("INPUT_CRATES", "")
     version = normalize_release_version(os.environ.get("INPUT_VERSION", ""))
@@ -743,20 +761,7 @@ def main() -> None:
             sys.exit(1)
 
     if new_crates_needing_manual_publish:
-        names = " ".join(new_crates_needing_manual_publish)
-        print(
-            "\nERROR: the following crate(s) have never been published and cannot be "
-            "created by a Trusted Publishing (OIDC) token:\n"
-            f"  {names}\n\n"
-            "crates.io requires the *first* publish of a new crate to be done once, "
-            "manually, by a maintainer holding a classic API token. After that, every "
-            "subsequent release publishes automatically via OIDC. To bootstrap each "
-            "crate above, run locally with a token that has publish-new scope:\n"
-            f"  CARGO_REGISTRY_TOKEN=<classic-token> cargo publish -p <crate> --allow-dirty\n\n"
-            "Then re-run this release; the crate will be recognized and published via OIDC.",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        _fail_for_new_crates(new_crates_needing_manual_publish)
 
     print("All crates published successfully")
 

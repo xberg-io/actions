@@ -15,7 +15,7 @@
 #
 # Usage:
 #   strip_lto_bitcode.sh <archive> [archive...]   strip, then verify
-#   strip_lto_bitcode.sh --check <archive> [...]  verify only
+#   strip_lto_bitcode.sh `--check` <archive> [...]  verify only
 set -euo pipefail
 
 SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

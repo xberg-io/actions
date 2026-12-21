@@ -66,7 +66,7 @@ announce-discord:
 
 The in-script regex is a belt-and-braces check against the
 `is_prerelease` workflow gate, so the action stays safe even when called
-from a workflow that doesn't pre-compute that flag.
+from a workflow that doesn't precompute that flag.
 
 ### Dry run
 

@@ -48,7 +48,7 @@ lint.ignore = [
   "E501",
   "EM",
   "FBT",
-  "FIX", # We allow todo and fixme comments
+  "FIX", # We allow TODO/FIXME comments
   "ISC001",
   "PD011",
   "PGH003",
@@ -57,7 +57,7 @@ lint.ignore = [
   "S104",
   "S110",
   "S603",
-  "TD", # We allow todo and fixme comments
+  "TD", # We allow TODO/FIXME comments
   "TRY",
 ]
 lint.per-file-ignores."**/scripts/**" = [
@@ -139,7 +139,7 @@ ini_options.testpaths = [
   "publish-hex/tests",
 ]
 ini_options.norecursedirs = ["dist", "build", "*.egg"]
-# Every tests/ dir carries an __init__.py, so under the default import mode they all resolve to
+# Every `tests/` directory carries an __init__.py, so under the default import mode they all resolve to
 # the same `tests` package and only the root one is importable. importlib mode keys modules by
 # path instead, which is what lets the per-action directories above be collected at all. ~keep
 ini_options.addopts = "--import-mode=importlib"

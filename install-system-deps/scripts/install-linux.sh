@@ -49,12 +49,12 @@ packages=(
   libx265-dev
   libdav1d-dev
   libnuma-dev
-  # boost (header-only spirit) and zlib headers are build-time deps of
+  # boost (header-only spirit) and zlib headers are build-time dependencies of
   # librevenge + libwpd, compiled from source by the xberg-libwpd crate. ~keep
   libboost-dev
   zlib1g-dev
   # liblzma-dev provides the liblzma.so linker symlink. The swift package
-  # statically links libxberg_ffi.a, whose lzma-sys transitive dep surfaces
+  # statically links libxberg_ffi.a, whose lzma-sys transitive dependency surfaces
   # `-llzma` at the swift link step; the runner ships liblzma5 (runtime) but
   # not the dev symlink, so ld.gold fails with "cannot find -llzma". ~keep
   liblzma-dev
@@ -123,7 +123,7 @@ esac
 LIBHEIF_PREFIX="${LIBHEIF_PREFIX:-/usr/local}"
 
 echo "Removing apt's libheif to prevent shadowing..."
-if dpkg -l | grep -q "^ii.*libheif"; then
+if grep -q "^ii.*libheif" < <(dpkg -l); then
   sudo apt-get remove -y libheif* || echo "::warning::Failed to remove apt libheif, continuing..."
 else
   echo "✓ apt libheif not installed"
@@ -131,7 +131,7 @@ fi
 
 LIBHEIF_MARKER="$LIBHEIF_PREFIX/lib/pkgconfig/libheif.pc"
 
-if [ -f "$LIBHEIF_MARKER" ] && pkg-config --modversion libheif 2>/dev/null | grep -q "^${LIBHEIF_VERSION}$"; then
+if [ -f "$LIBHEIF_MARKER" ] && grep -q "^${LIBHEIF_VERSION}$" < <(pkg-config --modversion libheif 2>/dev/null); then
   echo "✓ libheif ${LIBHEIF_VERSION} already installed (cached)"
 else
   echo "Building libheif ${LIBHEIF_VERSION} from source..."
@@ -193,7 +193,7 @@ echo "✓ pkg-config resolves libheif ${resolved_libheif_version}"
 echo ""
 echo "libheif symbol verification:"
 if [ -f "$LIBHEIF_PREFIX/lib/libheif.so.1" ]; then
-  if nm -D "$LIBHEIF_PREFIX/lib/libheif.so.1" 2>/dev/null | grep -q "heif_image_get_plane_readonly2"; then
+  if grep -q "heif_image_get_plane_readonly2" < <(nm -D "$LIBHEIF_PREFIX/lib/libheif.so.1" 2>/dev/null); then
     echo "✓ $LIBHEIF_PREFIX/lib/libheif.so.1 has heif_image_get_plane_readonly2"
   else
     echo "::warning::$LIBHEIF_PREFIX/lib/libheif.so.1 missing heif_image_get_plane_readonly2"

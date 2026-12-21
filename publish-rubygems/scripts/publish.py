@@ -143,7 +143,7 @@ def assert_gems_match_release(gem_files: list[Path], expected_version: str) -> N
         sys.exit(1)
 
     # ~keep The unparseable guard above exits on any None, so every entry is non-None here;
-    # re-bound into a narrowed list so the declared type says so rather than suppressing it.
+    # bound again into a narrowed list so the declared type says so rather than suppressing it.
     verified: list[tuple[str, str]] = [(name, version) for name, version in parsed if version is not None]
     mismatched = sorted(
         f"{name} carries {version}"
@@ -261,7 +261,7 @@ def main() -> None:
         elif is_already_published(output):
             # ~keep Counted as published only because the pre-flight above has already proven this
             # gem carries the release version, which makes the registry hit a genuine idempotent
-            # re-run rather than a stale gem silently standing in for the release.
+            # rerun rather than a stale gem silently standing in for the release.
             print(f"  {name} already published, skipping")
             published += 1
         else:

@@ -26,9 +26,9 @@ LOOKUP_SLEEP_SECONDS = 10
 
 # Assets are uploaded by many jobs in parallel, and the release replica can still serve a
 # partial asset list seconds after the last upload job reports success. Retrying only the
-# *lookup* does not cover that: a release found holding 1 of 68 assets is indistinguishable
+# *lookup* does not cover that. A release found holding 1 of 68 assets is indistinguishable
 # from a complete one, so a single evaluation fails every pattern whose asset is still in
-# flight -- a false negative on an otherwise good release. Re-evaluate until every pattern
+# flight — a false negative on an otherwise good release. Reevaluate until every pattern
 # matches or the budget is spent. Observed on html-to-markdown v3.12.1, where this ran three
 # seconds after the final upload job, saw one asset, and reported 21 missing patterns that
 # were all present moments later. ~keep

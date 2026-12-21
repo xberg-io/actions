@@ -172,7 +172,7 @@ runs:
     # ~keep inputs.build-command is an intentional "run this command" contract (like
     # install-command elsewhere), not a data value: consumers pass an arbitrary shell
     # command here by design, so it stays a direct splice rather than being routed
-    # through env/quoted — env: would only stringify it back into the same shell
+    # through env/quoted. env: would only stringify it back into the same shell
     # execution, not add any safety, since the whole point is caller-controlled code.
     - name: Build binding
       if: env.CACHE_HIT == 'false'

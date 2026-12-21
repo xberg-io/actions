@@ -14,7 +14,7 @@ Run [schemathesis](https://schemathesis.readthedocs.io/) property-based contract
 | `request-timeout-ms`   | no       | `30000`              | schemathesis `--request-timeout`.                       |
 | `checks`               | no       | (xberg standard set) | Comma-separated schemathesis checks.                    |
 | `schemathesis-version` | no       | `schemathesis`       | pip spec for schemathesis.                              |
-| `extra-args`           | no       | ``                   | Extra args appended to `schemathesis run`.              |
+| `extra-args`           | no       | ``                   | Extra arguments appended to `schemathesis run`.         |
 
 ## Example
 

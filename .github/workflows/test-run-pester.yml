@@ -26,7 +26,7 @@ jobs:
 
       # A fake Pester that records the configuration it was handed instead of running anything.
       # It keeps this workflow offline and, more importantly, makes what run.ps1 actually built
-      # observable -- the typed inputs are the whole point of the action, so they get asserted. ~keep
+      # observable — the typed inputs are the whole point of the action, so they get asserted. ~keep
       - name: Create an offline Pester stub and test fixture
         shell: pwsh
         run: |

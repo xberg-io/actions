@@ -4,7 +4,7 @@ BeforeAll {
     # ~keep `cargo` is a native command the script calls by bare name. Pester cannot mock a
     # command it cannot resolve, so a stub function has to exist first; PowerShell resolves
     # functions ahead of executables, which is what keeps a cargo installed on the host from
-    # ever being reached. The stub records nothing itself -- each test replaces it with Mock.
+    # ever being reached. The stub records nothing itself — each test replaces it with Mock.
     function cargo { $global:LASTEXITCODE = 0 }
 
     # ~keep CI runs all nine suites in a single pwsh process, so an environment variable left

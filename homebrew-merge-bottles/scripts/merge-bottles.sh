@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-#   TAG, VERSION, TAP_DIR, JSON_DIR, FORMULAS (newline-separated), GITHUB_REPO
+#   TAG, VERSION, `TAP_DIR`, `JSON_DIR`, FORMULAS (newline-separated), GITHUB_REPO
 
 tag="${TAG:?TAG is required}"
 version="${VERSION:?VERSION is required}"

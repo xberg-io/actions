@@ -102,7 +102,7 @@ runs:
     # build-libheif gates a large privileged-looking shell block (yum/dnf install, curl,
     # cmake/make as root inside the manylinux container) in CIBW_BEFORE_ALL_LINUX below.
     # It is documented as a strict boolean, so validate it as one before anything else
-    # touches it — belt-and-suspenders alongside routing it through a real env var
+    # touches it. That is belt-and-suspenders alongside routing it through a real env var
     # instead of a YAML-level splice (see the CIBW_BEFORE_ALL_LINUX comment). ~keep
     - name: Validate build-libheif
       shell: bash
@@ -138,14 +138,14 @@ runs:
         # build-libheif must reach the manylinux container as a real environment
         # variable, never as literal text baked into the CIBW_BEFORE_ALL_LINUX script.
         # `${{ inputs.build-libheif }}` is a YAML-level substitution performed by GitHub
-        # Actions before this step (or the container) even exists, so splicing it
-        # directly into the script string here would let a value containing shell
+        # Actions before this step (or the container) even exists. Splicing it
+        # directly into the script string here would therefore let a value containing shell
         # metacharacters run as part of that script the same way it would in a `run:`
-        # block — the container boundary doesn't help, because the injection would
+        # block. The container boundary doesn't help, because the injection would
         # already be baked into the text before the container starts. BUILD_LIBHEIF is
         # instead set as an ordinary env var (already validated above) and forwarded
         # into the Linux container unmodified via CIBW_ENVIRONMENT_PASS_LINUX, which
-        # cibuildwheel documents for exactly this purpose; the script below reads it as
+        # cibuildwheel documents for exactly this purpose. The script below reads it as
         # a real shell variable, evaluated only inside the container's own shell. ~keep
         BUILD_LIBHEIF: ${{ inputs.build-libheif }}
         CIBW_ENVIRONMENT_PASS_LINUX: BUILD_LIBHEIF

@@ -2,7 +2,7 @@
 
 Generic GitHub Release asset uploader. Glob-expands a list of paths or
 patterns and uploads each matching file to a tag's GitHub Release with
-`gh release upload --clobber`. Idempotent — re-running simply re-uploads
+`gh release upload --clobber`. Idempotent — rerunning simply re-uploads
 the same files. Replaces the per-purpose `upload-cli-binaries.sh`,
 `upload-c-ffi-artifacts.sh`, `upload-go-libraries.sh`, and
 `upload-homebrew-bottles.sh` scripts.

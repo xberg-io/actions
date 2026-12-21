@@ -13,7 +13,7 @@ credentials, rebasing and retrying when another release pushed first. A
 manifest new to the bucket is staged before the change check, so an app's
 first release is committed too.
 
-Every rendered manifest is parsed as JSON before it is written; a template that
+Every rendered manifest is parsed as JSON before it is written. A template that
 renders to malformed JSON fails the step rather than reaching the bucket, where
 it would break `scoop update` for every app in it, not just the one being
 published.

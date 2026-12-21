@@ -34,7 +34,7 @@ function validateConfig(value) {
   const keyPart = String.raw`(?:[A-Za-z0-9_-]+|"(?:[^"\\]|\\.)*"|'[^']*')`;
   const assignment = new RegExp(`^\\s*(${keyPart}(?:\\s*\\.\\s*${keyPart})*)\\s*=`).exec(value ?? "");
   if (!assignment) rejectOverride();
-  const keys = assignment[1].match(new RegExp(keyPart, "g")).map(unquote);
+  const keys = assignment[1].match(new RegExp(keyPart, "g")).map((key) => unquote(key));
   const target = keys[0] === "target" && (keys[1] === TARGET || keys[1].startsWith("cfg("));
   if (target && keys.at(-1) === "linker") rejectOverride();
   if ((target || keys[0] === "build") && keys.at(-1) === "rustflags") {

@@ -259,7 +259,7 @@ def assert_artifacts_match_release(identities: list[tuple[str, str | None]], exp
         sys.exit(1)
 
     # ~keep The unreadable guard above exits on any None, so every entry is non-None here;
-    # re-bound into a narrowed list so the declared type says so rather than suppressing it.
+    # bound again into a narrowed list so the declared type says so rather than suppressing it.
     verified: list[tuple[str, str]] = [(label, version) for label, version in identities if version is not None]
     mismatched = sorted(
         f"{label} carries {version}"
@@ -422,6 +422,20 @@ def publish_package_directory(
     confirm_registry_presence([(manifest["name"], manifest["version"])])
 
 
+def _require_tgz_files(packages_dir: str) -> list[Path]:
+    """Return the .tgz files under `packages_dir`, exiting when there is nothing to publish."""
+    pkgs_path = Path(packages_dir)
+    if not pkgs_path.is_dir():
+        print(f"Error: packages directory not found: {packages_dir}", file=sys.stderr)
+        sys.exit(1)
+
+    tgz_files = find_tgz_files(pkgs_path)
+    if not tgz_files:
+        print(f"Error: no .tgz files found in {packages_dir}", file=sys.stderr)
+        sys.exit(1)
+    return tgz_files
+
+
 def publish_tgz_directory(
     packages_dir: str,
     flags: list[str],
@@ -436,15 +450,7 @@ def publish_tgz_directory(
     Publishing runs to completion before any registry confirmation so that no package's
     propagation lag can delay — or, via a non-zero exit, prevent — the publishes after it.
     """
-    pkgs_path = Path(packages_dir)
-    if not pkgs_path.is_dir():
-        print(f"Error: packages directory not found: {packages_dir}", file=sys.stderr)
-        sys.exit(1)
-
-    tgz_files = find_tgz_files(pkgs_path)
-    if not tgz_files:
-        print(f"Error: no .tgz files found in {packages_dir}", file=sys.stderr)
-        sys.exit(1)
+    tgz_files = _require_tgz_files(packages_dir)
 
     # ~keep Every tarball is checked before the first publish, and stubs are checked too: a stub
     # skipped for having no .node still proves the build that produced it, so a stale version on

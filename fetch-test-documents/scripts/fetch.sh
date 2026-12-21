@@ -4,8 +4,8 @@
 # references it. Safe to run twice: already-cached, hash-verified objects are neither
 # re-downloaded nor re-flagged as fetched.
 #
-# Args: $1 = path to corpus.lock.json, $2 = target directory (the test_documents checkout)
-# Env:  INCLUDE_PATTERNS, BUCKET, CONCURRENCY, CACHE_DIR, GITHUB_OUTPUT
+# Arguments: $1 = path to corpus.lock.json, $2 = target directory (the test_documents checkout)
+# Env:  INCLUDE_PATTERNS, BUCKET, CONCURRENCY, `CACHE_DIR`, `GITHUB_OUTPUT`
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

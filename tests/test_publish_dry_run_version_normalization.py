@@ -68,13 +68,13 @@ def test_a_plain_release_version_passes_through_unchanged(action: str, rel: str)
     assert normalize("  3.12.0  ") == "3.12.0"
 
 
-# --- The guards themselves, not just the helper --------------------------------------------
+# The guards themselves, not just the helper
 #
 # ~keep The three tests above pin `normalize_release_version` in isolation, and they all passed
 # while every NuGet dry run failed. The function was never the bug: the CALL SITE compared a
 # normalized `expected_version` against a RAW artifact version, so a dry run packed
 # `3.12.0-dryrun-af0ed25` (the workflow passes the synthesized version straight to
-# `dotnet pack -p:Version=`) and the guard rejected a package that was entirely correct --
+# `dotnet pack -p:Version=`). The guard then rejected a package that was entirely correct,
 # reporting "the built packages are stale" about the only package it could possibly have built.
 # Observed on html-to-markdown run 33484573916. Testing a pure helper proves the helper; only
 # driving the guard proves the comparison, so these do that.

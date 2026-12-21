@@ -73,7 +73,7 @@ PY
 }
 
 # Sanity-checks the release metadata. Note this asserts the API's tarball_url, which is NOT the
-# URL the archive is fetched from -- download_source_archive uses
+# URL the archive is fetched from — download_source_archive uses
 # github.com/<repo>/archive/refs/tags/<tag>.tar.gz, whose bytes differ from the API tarball
 # entirely. Download integrity comes from verify_archive_checksum, not from this. ~keep
 release_has_source_archive() {
@@ -113,8 +113,8 @@ sha256_of_tar() {
   # The digest covers the decompressed tar, not the archive as served. GitHub generates these
   # on demand and does not promise the compressed bytes are stable: its January 2023 gzip change
   # altered the checksum of every source archive on the platform with no repository content
-  # changing. That moved the gzip framing only -- the tar payload comes from git objects and is
-  # fixed by the tag -- so hashing after decompression survives a recompression while still
+  # changing. That moved the gzip framing only — the tar payload comes from git objects and is
+  # fixed by the tag — so hashing after decompression survives a recompression while still
   # catching a tampered download or a moved tag. ~keep
   if command -v sha256sum >/dev/null 2>&1; then
     gzip -dc "$archive" | sha256sum | awk '{ print $1 }'
@@ -164,7 +164,7 @@ verify_archive_checksum() {
   echo "Verified Bats ${version} against the pinned digest."
 }
 
-# Collapses "." and ".." components without touching the filesystem, so an archive entry can be
+# Collapses `.` and `..` components without touching the filesystem, so an archive entry can be
 # resolved before anything is extracted. Fails when the path climbs above its own first
 # component, which is what a traversal link does. ~keep
 normalize_archive_path() {
@@ -198,7 +198,7 @@ normalize_archive_path() {
 }
 
 # Splits the target off a `tar -tv` line by anchoring on the entry name, which the caller already
-# read from `tar -t` and validated -- parsing the columns instead would have to straddle the
+# read from `tar -t` and validated — parsing the columns instead would have to straddle the
 # different layouts GNU tar and bsdtar print. ~keep
 read_link_target() {
   local verbose_entry="$1"
@@ -234,7 +234,7 @@ link_target_stays_in_root() {
 # The threat is extraction-time path traversal, not the presence of a link: upstream bats-core
 # tarballs legitimately ship ten in-tree symlinks under test/fixtures/, so rejecting links
 # outright would reject every real release. Entry names come from `tar -t` and entry types and
-# link targets from `tar -tv`, read in lockstep -- both list the same entries in the same
+# link targets from `tar -tv`, read in lockstep — both list the same entries in the same
 # order. ~keep
 validate_archive() {
   local archive="$1"

@@ -46,7 +46,7 @@ function Invoke-HttpsDownload {
 
   .DESCRIPTION
     Invoke-WebRequest's own -MaximumRedirection follows a 302 to plain http without complaint,
-    which is why curl in install-bats/scripts/install.sh passes --proto-redir '=https'. There is
+    which is why curl in install-bats/scripts/install.sh passes `--proto-redir` '=https'. There is
     no PowerShell equivalent, so the hops are walked one at a time instead.
   #>
   param(
@@ -191,7 +191,7 @@ try {
 
   $installRoot = Get-InstallRoot -Requested $env:INPUT_INSTALL_DIR
   # Pester lands at <root>/modules/Pester/<version> so that adding <root>/modules to PSModulePath
-  # makes `Import-Module Pester` resolve by name -- the layout Import-Module's own search expects.
+  # makes `Import-Module Pester` resolve by name — the layout Import-Module's own search expects.
   $modulesRoot = Join-Path $installRoot 'modules'
   $versionDirectory = Join-Path (Join-Path $modulesRoot 'Pester') $requestedVersion
   $manifestPath = Join-Path $versionDirectory 'Pester.psd1'

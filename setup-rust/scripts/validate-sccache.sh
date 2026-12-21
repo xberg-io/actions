@@ -7,7 +7,7 @@ if [ -z "${RUSTC_WRAPPER:-}" ]; then
   exit 0
 fi
 
-# --start-server checks cache storage; --show-stats can succeed without a server.
+# `--start-server` checks cache storage; `--show-stats` can succeed without a server.
 # Cache errors can contain signed URLs, so keep probe diagnostics out of logs. ~keep
 if command -v "$RUSTC_WRAPPER" &>/dev/null && "$RUSTC_WRAPPER" --start-server &>/dev/null; then
   echo "sccache runtime is ready"

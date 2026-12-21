@@ -171,7 +171,7 @@ with open(crate_manifest, 'w', encoding='utf-8') as handle:
 PY
 }
 
-cp -r "$CRATE_DIR" "$BUILD_TEMP/crate"
+cp -R "$CRATE_DIR" "$BUILD_TEMP/crate"
 cd "$BUILD_TEMP/crate"
 
 deinherit_workspace Cargo.toml "$WORKSPACE_ROOT/Cargo.toml"

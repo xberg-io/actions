@@ -18,7 +18,7 @@ fi
 venv_dir="${RUNNER_TEMP:-/tmp}/clang-format-venv"
 
 # ~keep A venv sidesteps PEP 668 ("externally-managed-environment"), which rejects both a plain
-# and a --user pip install against the runners' system python.
+# and a `--user` pip install against the runners' system python.
 #
 # ~keep uv is preferred because `python3 -m venv` needs ensurepip, which some runner images'
 # system python does not ship — it fails with "you need to install the python3-venv package",

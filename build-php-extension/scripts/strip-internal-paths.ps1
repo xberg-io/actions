@@ -9,7 +9,7 @@ build directory rather than the workspace and cargo bails with "failed to read
 <build-dir>/<core>/Cargo.toml". Dropping the key while keeping `version` lets the same
 dependency resolve from the registry instead.
 
-This is a no-op once `rewrite-native-deps` has already rewritten the path-deps, and it is
+This is a no-op once `rewrite-native-deps` has already rewritten the path dependencies, and it is
 scoped to dependency tables so `[lib]`/`[[bin]]` paths are left alone.
 
 This mirrors `strip_internal_paths` in `build-out-of-workspace.sh`, which covers the

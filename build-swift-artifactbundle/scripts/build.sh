@@ -89,11 +89,8 @@ if [[ -n "$ADDITIONAL_LICENSE_FILES" ]]; then
   python3 "$notice_helper" validate "$workspace"
 fi
 
-# The full target set, in the order the bundle expects them. `should_build` narrows it when
-# the caller asked for a subset (one job per triple); with TARGETS empty every triple is
-# built, which is the original single-job behaviour. ~keep
-ALL_TARGETS="aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-unknown-linux-gnu x86_64-unknown-linux-gnu"
-
+# With TARGETS empty every triple is built; otherwise `should_build` narrows the build to the
+# requested subset (one job per triple). ~keep
 should_build() {
   local triple="$1"
   [[ -n "$PREBUILT_LIBS_DIR" ]] && return 1
@@ -117,7 +114,7 @@ lib_for() {
   fi
 }
 
-# Assemble mode compiles nothing, so installing toolchains would be pure cost --
+# Assemble mode compiles nothing, so installing toolchains would be pure cost —
 # installing cargo-zigbuild and Zig alone takes minutes. In build-only mode install
 # only what the requested triples actually need. ~keep
 if [[ -n "$PREBUILT_LIBS_DIR" ]]; then
@@ -188,7 +185,7 @@ dev | debug)
 esac
 
 # Six targets are built back to back and every one leaves a full per-target tree behind. On a
-# hosted macOS runner the sum overflows the disk before the copy step -- an observed failure was
+# hosted macOS runner the sum overflows the disk before the copy step — an observed failure was
 # `fcopyfile failed: No space left on device` on the third archive, with 1258 sccache write
 # errors just before it. Only `lib<name>.a`, which sits directly in the profile directory, is
 # needed after a target is built, so drop that target's intermediates as soon as it finishes.
@@ -205,7 +202,7 @@ prune_target_intermediates() {
   df -h "$target_dir" | tail -1
 }
 
-# `df` exits non-zero on a path that does not exist, and under `set -euo pipefail` that
+# `df` exits nonzero on a path that does not exist, and under `set -euo pipefail` that
 # aborts the job before a single target is built. The target directory is created by the
 # first cargo invocation, so it is absent here whenever no cache restored it. A disk-space
 # diagnostic must not decide whether the build runs. ~keep
@@ -266,8 +263,8 @@ if should_build x86_64-unknown-linux-gnu; then
   prune_target_intermediates x86_64-unknown-linux-gnu
 fi
 # Build-only mode: the caller asked for a subset of triples, so this job's job is done.
-# Stage each library under a flat <triple>/ layout and stop -- a later assemble job
-# downloads every job's staging directory and passes it as prebuilt-libs-dir. Assembling
+# Stage each library under a flat <triple>/ layout and stop — a later assemble job
+# downloads every job's staging directory and passes it as `prebuilt-libs-dir`. Assembling
 # here would be wrong: the other triples do not exist in this job. ~keep
 if [[ -n "$TARGETS" && -z "$PREBUILT_LIBS_DIR" ]]; then
   libs_dir="$OUTPUT_DIR/libs"
@@ -327,7 +324,7 @@ cp "$(lib_for x86_64-unknown-linux-gnu)" \
 if [[ -n "$HEADER_PATH" && -d "$HEADER_PATH" ]]; then
   echo "=== Copying headers from $HEADER_PATH ==="
   mkdir -p "$bundle_dir/$ARTIFACT_NAME-headers"
-  cp -r "$HEADER_PATH"/* "$bundle_dir/$ARTIFACT_NAME-headers/"
+  cp -R "$HEADER_PATH"/* "$bundle_dir/$ARTIFACT_NAME-headers/"
 fi
 
 echo "=== Generating info.json ==="

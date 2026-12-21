@@ -3,7 +3,7 @@
 Install [mise][mise] (pinned to 2026.10.24) through [`jdx/mise-action`][action] and the tools declared in the
 repository's `mise.toml`. When `mise.lock`, or the `mise.<env>.lock` of an active `MISE_ENV` profile, sits next to
 it, the action exports `MISE_LOCKED=1` for the install and every later step, and the install runs as
-`mise install --locked`: a lock that does not cover the declared versions or the runner's platform fails the job
+`mise install --locked`. A lock that does not cover the declared versions or the runner's platform fails the job
 instead of resolving afresh. Later ad-hoc installs in the job (`mise use node@22`) fail too, unless the step sets
 `MISE_LOCKED=false`.
 

@@ -169,8 +169,8 @@ def test_inherited_workspace_metadata_is_substituted_into_the_crate_manifest(
 
 # ~keep A manifest copied out of its workspace cannot inherit: cargo answers "error
 # inheriting `version` from workspace root manifest's `workspace.package.version` ...
-# failed to find a workspace root". Deleting the lines is not enough either -- `version`,
-# `edition` and `license` are required for the package to parse -- so every spelling has
+# failed to find a workspace root". Deleting the lines is not enough either — `version`,
+# `edition` and `license` are required for the package to parse — so every spelling has
 # to resolve to the workspace's literal value.
 _INHERITING_CRATE_MANIFEST = """# A comment mentioning workspace = true must survive verbatim.
 [package]
@@ -314,7 +314,7 @@ def test_no_script_uses_the_gnu_only_negative_head_count():
         for script in pathlib.Path(_SCRIPT).parents[2].rglob("*.sh")
         if ".git" not in script.parts
         for lineno, line in enumerate(script.read_text().splitlines(), 1)
-        # Skip comments -- the fix's own rationale names the construct it replaced.
+        # Skip comments — the fix's own rationale names the construct it replaced.
         if "head -n -" in line and not line.lstrip().startswith("#")
     ]
     assert not offenders, f"`head -n -N` is a GNU extension and fails on BSD/macOS: {offenders}"

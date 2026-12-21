@@ -63,7 +63,7 @@ for lockfile in "${lockfiles[@]}"; do
   fi
 done
 
-# A preset MISE_DATA_DIR is a runner image's baked toolchain. Caching it would key the whole directory on this
+# A preset `MISE_DATA_DIR` is a runner image's baked toolchain. Caching it would key the whole directory on this
 # repository's mise files alone, so an old cache could overlay a newer image. ~keep
 case "$cache" in
 auto)

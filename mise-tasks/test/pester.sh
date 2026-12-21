@@ -19,7 +19,7 @@ fi
 # returns 0, which would leave this task green with a red suite. ~keep
 #
 # Suites are DISCOVERED, not listed. `bats --recursive .` picks up a new action's tests with
-# zero registration and Pester must behave the same way -- a hand-maintained path list is
+# zero registration and Pester must behave the same way — a hand-maintained path list is
 # how a suite ends up written, committed, and never run. `git ls-files` also keeps .venv and
 # every other untracked tree out of the walk without needing an exclude list. ~keep
 # shellcheck disable=SC2016 # $suites is PowerShell's, expanded by pwsh, not bash

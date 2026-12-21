@@ -51,7 +51,7 @@ steps:
 ## Notes
 
 - cargo-ndk stages the crate's own cdylib at `{output-dir}/{abi}/lib{lib-name}.so`.
-  After building, the action verifies `lib{lib-name}.so` exists and is non-empty for
+  After building, the action verifies `lib{lib-name}.so` exists and is nonempty for
   every ABI and fails otherwise, so `lib-name` must match the crate's `[lib]` name.
 - The action requires the Android SDK to be set up via
   `android-actions/setup-android@v3` before being called.

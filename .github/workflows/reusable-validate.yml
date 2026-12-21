@@ -343,7 +343,7 @@ jobs:
       # >= 1.21), which makes the cargo-clippy hook fail with a pkg-config error. This
       # composite action builds/caches libheif 1.23.0 from source. It is gated behind
       # its own input rather than folded into setup-rust because it also installs
-      # Tesseract and other unrelated native deps, and even the cached path is not free
+      # Tesseract and other unrelated native dependencies. Even the cached path is not free
       # — most Rust-enabled callers of this reusable workflow don't need any of it.
       - name: Install system dependencies (libheif for cargo-clippy)
         if: ${{ inputs.setup-rust && inputs.install-system-deps && runner.os == 'Linux' }}
@@ -366,8 +366,8 @@ jobs:
       # package(s) (e.g. a maturin-backed extension), which pyrefly never needs — it
       # type-checks source against the checked-in `.pyi` stub, not an installed wheel.
       # Building the extension for real pulls in the crate's full native dependency
-      # graph (e.g. libheif-sys), which this job has no system libs for and which
-      # previously turned a should-be-cheap dep sync into a multi-minute failure that
+      # graph (e.g. libheif-sys), which this job has no system libs for. That
+      # previously turned a should-be-cheap dependency sync into a multi-minute failure that
       # `continue-on-error` silently swallowed.
       # ~keep Guarded on the manifest existing, not just on `setup-python`: `uv sync`
       # exits 2 with "No `pyproject.toml` found" in a repo that has loose `.py` files
@@ -496,10 +496,10 @@ jobs:
       # paths) — a deterministic failure, not a flake, so retrying never cleared it.
       #
       # The install *script* is fetched pinned to an audited upstream commit SHA
-      # (c0d3ddc9cf3faa61a4e378e879ece580256d76e5), not a version tag: a git tag — including
+      # (c0d3ddc9cf3faa61a4e378e879ece580256d76e5), not a version tag. A git tag — including
       # `v2.12.2` — is a ref that can be force-moved by anyone with push access to that repo
       # (confirmed: `v2.12.2` there is a lightweight tag, so no signed tag object even records
-      # what it originally pointed at); pinning to a commit is what makes the fetched bytes
+      # what it originally pointed at). Pinning to a commit is what makes the fetched bytes
       # immutable. That SHA was audited on 2026-08-30: it is exactly what `v2.12.2` resolves to
       # today, and its `install.sh` is the standard client9/shlib-derived godownloader script —
       # it downloads a release tarball plus a checksums file and verifies the tarball's sha256
@@ -565,7 +565,7 @@ jobs:
           sdk: ${{ inputs.dart-version }}
 
       # `dart analyze` resolves nothing itself and reports every package import as
-      # an error until the deps are on disk. ~keep
+      # an error until the dependencies are on disk. ~keep
       - name: Resolve Dart deps
         if: ${{ inputs.setup-dart }}
         working-directory: ${{ inputs.dart-working-directory }}
@@ -579,12 +579,12 @@ jobs:
           otp-version: ${{ inputs.otp-version }}
 
       # ~keep poly delegates Elixir formatting to `mix format`, which reads the project's
-      # `.formatter.exs` — and `import_deps: [:rustler]` there needs the deps on disk. Without
+      # `.formatter.exs` — and `import_deps: [:rustler]` there needs the dependencies on disk. Without
       # this, `mix format` errors, poly logs a warning and treats the file as unchanged, and
       # Elixir drift passes CI unnoticed. `setup-elixir` already installs hex/rebar, so
       # `mix deps.get` fetching ordinary Hex packages (jason, rustler, rustler_precompiled,
-      # credo, ex_doc) has no known failure mode here — a failure is a real problem
-      # (registry outage, a broken dep constraint) that should fail the job, not hide behind
+      # credo, ex_doc) has no known failure mode here. A failure is a real problem
+      # (registry outage, a broken dependency constraint) that should fail the job, not hide behind
       # a swallowed exit code the way it did before.
       - name: Resolve Elixir deps
         if: ${{ inputs.setup-elixir }}
@@ -627,7 +627,7 @@ jobs:
       # silently used the runner image's clang-format 18, which rewrites `object? x` to
       # `object ? x` and failed correct generated C#. Installed unconditionally: an absent
       # formatter makes poly skip those files instead, which is how drift reaches main in the
-      # first place -- html-to-markdown run 35080918605 regenerated e2e/c/download_ffi.sh with no
+      # first place — html-to-markdown run 35080918605 regenerated e2e/c/download_ffi.sh with no
       # shfmt on PATH and failed the drift check below against a locally formatted tree. Nothing
       # here runs cppcheck or shellcheck, and on Linux a cppcheck version miss builds it from
       # source.

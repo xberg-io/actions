@@ -7,16 +7,16 @@ on the build side and `publish-maven` on the publish side.
 
 The action assumes artifacts were downloaded with `merge-multiple: true`,
 which leaves the build-java-natives output layout (`native/{classifier}/{libfile}`)
-intact at the artifacts-dir root.
+intact at the `artifacts-dir` root.
 
 ## Inputs
 
-| Name                   | Required | Default                  | Description                                                                              |
-| ---------------------- | -------- | ------------------------ | ---------------------------------------------------------------------------------------- |
-| `artifacts-dir`        | no       | `artifacts/java-natives` | Directory the `java-natives-*` artifacts were downloaded into.                           |
-| `resources-dir`        | yes      | —                        | Maven resources dir. Libraries are staged as `{resources-dir}/{classifier}/{libfile}`.   |
-| `required-classifiers` | yes      | —                        | Whitespace-separated list of classifiers that must all be present.                       |
-| `lib-name`             | yes      | —                        | Library base name (e.g. `xberg_ffi`). Used to verify each classifier has a matching lib. |
+| Name                   | Required | Default                  | Description                                                                                  |
+| ---------------------- | -------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| `artifacts-dir`        | no       | `artifacts/java-natives` | Directory the `java-natives-*` artifacts were downloaded into.                               |
+| `resources-dir`        | yes      | —                        | Maven resources directory. Libraries are staged as `{resources-dir}/{classifier}/{libfile}`. |
+| `required-classifiers` | yes      | —                        | Whitespace-separated list of classifiers that must all be present.                           |
+| `lib-name`             | yes      | —                        | Library base name (e.g. `xberg_ffi`). Used to verify each classifier has a matching lib.     |
 
 ## Usage
 

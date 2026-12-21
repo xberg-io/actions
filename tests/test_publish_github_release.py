@@ -245,7 +245,7 @@ def test_main_uploads_when_artifacts_match(tmp_path, monkeypatch):
 
 # ~keep Regression coverage for the read-after-write race reported from tslp v1.19.1: the
 # create step made a draft at 13:36:19 and the upload step failed at 13:36:28 with
-# "not found (checked drafts and published)" -- 8.3s later, against a draft that was real and
+# "not found (checked drafts and published)" — 8.3s later, against a draft that was real and
 # sat at index 0 of page 1 of the listing. One fact derived twice across an eventual-consistency
 # window. These pin the pass-through that removes the second derivation.
 def test_upload_uses_the_release_id_from_the_create_step_without_consulting_the_listing(monkeypatch):

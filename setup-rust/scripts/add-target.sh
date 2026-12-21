@@ -5,7 +5,7 @@ target="${1:?target required}"
 configure_musl_cc="${2:-true}"
 echo "Checking Rust target: $target"
 
-if rustup target list | grep -q "^$target (installed)"; then
+if grep -q "^$target (installed)" < <(rustup target list); then
   echo "Target $target is already installed"
 else
   echo "Installing target: $target"

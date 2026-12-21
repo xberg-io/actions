@@ -4,10 +4,10 @@ set -euo pipefail
 
 # poly has no engine for the .bats extension, so these files are invisible to `poly lint`.
 # shfmt 3.14 has a bats dialect and shellcheck parses `@test "x" { }` as bash, so both
-# tools work here -- they just have to be invoked directly.
+# tools work here — they just have to be invoked directly.
 #
-# Four codes are disabled, all of them structural to how Bats suites are written:
-#   SC2016/SC2183  a stub body is single-quoted on purpose -- the expansion and the format
+# Four codes are disabled, all of them structural to how Bats suites are written.
+#   SC2016/SC2183  a stub body is single-quoted on purpose — the expansion and the format
 #                  string belong to the STUB, which runs later, not to the line writing it.
 #   SC2030/SC2031  `run` forks, so shellcheck sees every export in setup() as "modified in
 #                  a subshell". That fork is real and load-bearing (it is why a suite must

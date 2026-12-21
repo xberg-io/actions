@@ -49,8 +49,37 @@ exclude = ["**/*.lock", "/.ai-rulez/.generated-manifest.json"]
   "unicorn/prefer-type-error",
   "unicorn/require-module-specifiers",
 ]
-# A changelog grows one entry per release forever; length is the point, not a smell. ~keep
-"CHANGELOG.md" = ["file-too-long"]
+# A changelog grows one entry per release forever; length is the point, not a smell. Released
+# entries are a historical record, so prose-style rules do not rewrite them either. ~keep
+"CHANGELOG.md" = [
+  "file-too-long",
+  "AnA",
+  "CompoundNouns",
+  "Dashes",
+  "DiscourseMarkers",
+  "DisjointPrefixes",
+  "ExpandArgument",
+  "ExpandDependencies",
+  "ExpandDirectory",
+  "ExpandTimeShorthands",
+  "InflectedVerbAfterTo",
+  "LongSentences",
+  "MassNouns",
+  "MergeWords",
+  "MissingDeterminer",
+  "MissingTo",
+  "Overall",
+  "PhrasalVerbAsCompoundNoun",
+  "PluralDecades",
+  "QuantifierNumeralConflict",
+  "Spaces",
+  "There",
+  "ThereToTheir",
+  "ToTwoToo",
+  "WrongNegative",
+]
+# Synced from xberg-io/toolchains by `toolchains.py sync`; an edit here is overwritten. ~keep
+"mise-tasks/{shared.toml,.shared/**}" = ["harper/**"]
 "**/scripts/**" = [
   "C901",
   "CPY001",
@@ -94,6 +123,62 @@ exclude = ["**/*.lock", "/.ai-rulez/.generated-manifest.json"]
   "S",
   "SIM117",
   "SLF001",
+]
+# harper false positives, silenced only in the files where the rule misreads the text.
+# The article is chosen by how the name is spoken (`an x86_64`, `a SHA-256`, `a uv` group, the regex `\\A`). ~keep
+"{build-csharp-natives/scripts/musl_builder.py,build-docs/action.yml,build-java-natives/scripts/musl_builder.py,build-swift-artifactbundle/README.md,install-pester/scripts/lib.ps1,package-php-pie/README.md,setup-onnx-runtime/README.md}" = [
+  "AnA",
+]
+# "Calls them as" and "sequence of calls as one string" are about invoking, not naming. ~keep
+"{bats-lib/xberg-bats/load.bash}" = ["CallThem"]
+# The separate words are meant: a quoted error message, "the file name" and "lock file named". ~keep
+"{homebrew-build-bottles/scripts/build-bottles.sh,poly.toml,setup-mise/scripts/install-tools.sh}" = ["CompoundNouns"]
+# "Every one" means each item, not "everyone". ~keep
+"{build-swift-artifactbundle/scripts/build.sh,fetch-test-documents/scripts/compute-cache-key.sh,run-pester/scripts/lib.ps1}" = [
+  "Everyone",
+]
+# Misreads the article before a code span or a product name ("a missing `x`", "a Chromium"). ~keep
+"{.github/workflows/reusable-validate.yml,.github/workflows/test-setup-chromium.yml,build-php-extension/scripts/strip-internal-paths.ps1,build-php-extension/tests/strip-internal-paths.Tests.ps1,check-toolchain/README.md,publish-hex/README.md,publish-zig/README.md,run-pester/scripts/lib.ps1,setup-mise/README.md,tests/test_build_php_extension.py}" = [
+  "MassNouns",
+]
+# Spells out linker flags, a step name and a duration. ~keep
+"{install-system-deps/scripts/install-linux.sh,publish-zig/scripts/append-release-notes.sh,tests/test_publish_github_release.py}" = [
+  "MergeWords",
+]
+# Log and JSON vocabulary ("draft at", "booleans") that reads correctly without an article. ~keep
+"{tests/test_publish_github_release.py,tests/test_reusable_check_registries.py}" = ["MissingDeterminer"]
+# "Fail closed", "resolved path" and "need zero" are not missing an infinitive. ~keep
+"{.github/workflows/reusable-validate.yml,build-java-natives/README.md,fetch-test-documents/README.md,publish-maven/README.md,publish-zig/README.md}" = [
+  "MissingTo",
+]
+# A `git describe` version and an ISO month, not numeric ranges. ~keep
+"{homebrew-build-bottles/scripts/build-bottles.sh,install-wasi-sdk/action.yml}" = ["NumericRangeEnDash"]
+# Nouns such as "layout", "checkout" and "backoff" used as nouns. ~keep
+"{build-swift-artifactbundle/scripts/build.sh,fetch-test-documents/scripts/fetch.sh,publish-scoop-manifests/scripts/commit-and-push.sh,setup-zig/scripts/unix.sh,verify-package-contents/README.md}" = [
+  "PhrasalVerbAsCompoundNoun",
+]
+# "The two tests that reach it are skipped" agrees with "tests", not "it". ~keep
+"setup-zig/tests/windows.Tests.ps1" = ["PronounInflectionBe"]
+# "Read as object code" is not a comparison. ~keep
+"build-go-ffi/scripts/strip_coff_bitcode.py" = ["ThatThan"]
+# "`import_deps` there needs" means in that place. ~keep
+".github/workflows/reusable-validate.yml" = ["ThereToTheir"]
+# Comments that name the TODO and FIXME markers, and "how <test name> kept asserting", which is no "how to". ~keep
+"pyproject.toml" = ["HowTo", "ToDoHyphen"]
+# "A state it would never have left" is correct as written. ~keep
+"retract-incomplete-release/README.md" = ["WouldNeverHave"]
+# `ini` is the file type and part of the action name. ~keep
+"setup-php-ci-ini/README.md" = ["WrongNegative"]
+# The comments above quote the phrases their rules misread. ~keep
+"poly.toml" = [
+  "CallThem",
+  "Everyone",
+  "MassNouns",
+  "MissingTo",
+  "PronounInflectionBe",
+  "ThereToTheir",
+  "ToDoHyphen",
+  "WouldNeverHave",
 ]
 
 [engines.ruff.lint]
@@ -195,7 +280,7 @@ file_safety = { exclude = [
   # `.bats` file as non-executable even when it is staged 100755. A new `.sh` staged the same way
   # passes, and already-tracked `.bats` files pass, so it is specific to adding a `.bats`. Without
   # this entry every commit that introduces a suite is blocked by a false positive.
-  # This exclude does NOT cost lint coverage -- poly has no engine for the .bats extension at all
+  # This exclude does NOT cost lint coverage — poly has no engine for the .bats extension at all
   # (`poly lint x.bats` reports "no matching engine for this file type"), so these files were never
   # linted by poly either way. `mise run lint:bats` runs shfmt and shellcheck over them instead. ~keep
   "**/*.bats",
@@ -239,4 +324,15 @@ ignore = [
   "ExpandStandardInputAndOutput",
   "ExpandConfiguration",
   "ExpandMinimum",
+  # Comments and tables open sentences with lower-case tool and file names (`mise`, `poly`, `install.sh`), and
+  # harper also reads the dot inside a filename as a sentence end. ~keep
+  "SentenceCapitalization",
+  # Every `...` is usage syntax, an elided path or a quoted error message, all of which are typed as ASCII. ~keep
+  "UseEllipsisCharacter",
+  # harper reads comments line by line, so a quotation wrapped onto two lines, a `#MISE description="..."`
+  # header and a literal `\"` all look unbalanced. ~keep
+  "UnclosedQuotes",
+  # What still fires is a space before a name that starts with a dot (`.node`, `.NET`, `.venv`) and the aligned
+  # columns of usage headers. ~keep
+  "Spaces",
 ]

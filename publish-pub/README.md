@@ -71,5 +71,5 @@ jobs:
 ## Idempotency
 
 If the version is already published, the action exits 0 with `skipped=true`
-instead of failing. This makes it safe to re-run a release workflow on a tag
+instead of failing. This makes it safe to rerun a release workflow on a tag
 that's already partially published.

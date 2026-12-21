@@ -14,7 +14,7 @@ Each call runs one `command`:
 | `resolve`  | Reads the version from `cargo-toml` (`[workspace.package]` or `[package]`), derives `v<version>` (a given `tag` must match), fails if the tag already exists or the checkout is not the tip of `branch`.                                                                                                                                                                           |
 | `targets`  | Derives `MACOSX_DEPLOYMENT_TARGET` from Package.swift's `.macOS` minimum and `IPHONEOS_DEPLOYMENT_TARGET` from its `.iOS` minimum and exports them. An explicit macOS target must equal the manifest's; an explicit iOS target may lower it (for a dependency that links older runtime symbols), never raise it.                                                                   |
 | `pin`      | On a clean tree, runs `alef sync-versions --regen` with the ZIP and receipt in `bundle-dir`, fails if it left `Package.swift` unchanged, and restores every other re-rendered path from HEAD with a `::warning::` listing them (alef#884).                                                                                                                                         |
-| `verify`   | Requires the receipt to describe this ZIP, HEAD, version and repository and the ZIP's own triples (and `expected-triples` when set); the ZIP to be one safe, CRC-clean artifact bundle; and the tree to differ from HEAD only in `Package.swift`, byte for byte (line endings and file mode included) apart from its one checksum value, with the binaryTarget URL naming the tag. |
+| `verify`   | Requires the receipt to describe this ZIP, HEAD, version and repository and the ZIP's own triples (and `expected-triples` when set). The ZIP must be one safe, CRC-clean artifact bundle. The tree must differ from HEAD only in `Package.swift`, byte for byte (line endings and file mode included) apart from its one checksum value, with the binaryTarget URL naming the tag. |
 | `finalize` | Pushes the pin commit to `branch` and an annotated tag at it in one non-forced `git push --atomic`. A rerun recognises an earlier run by content: a tag or branch tip that is the single child of the source changing only `Package.swift` to the same bytes is completed, not recreated. A moved branch or a different tag fails.                                                 |
 
 Python 3.11 or later must be on `PATH`. `resolve`, `verify` and `finalize` need a full-history checkout of the
@@ -30,9 +30,9 @@ source commit.
 2. Dispatch **Publish Release** on the tag. It verifies the tagged manifest against the attached ZIP and receipt
    with `publish-swift-release` (`bundle-zip: ""`) and never rebuilds the bundle.
 
-The bundle is not reproducible, so recover a failed run with **Re-run failed jobs**: the later jobs download
+The bundle is not reproducible, so recover a failed run with **`Re-run failed jobs`**: the later jobs download
 the same bytes and complete any partial state (pin pushed without the tag, tag without the draft, draft without
-the asset). Re-running the build after the tag exists fails, by design.
+the asset). Rerunning the build after the tag exists fails, by design.
 
 ## Caller
 

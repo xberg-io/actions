@@ -3,6 +3,11 @@ required_version = ">=0.36.0"
 # ~keep OKF title metadata is not a second rendered Markdown heading.
 [per_file_ignores]
 "**/*.md" = ["MD025"]
+# "Every other repository calls them as <ref>" is about invoking a workflow, not naming it. ~keep
+"rules/workflow-deltas.md" = ["CallThem"]
+# ai-rulez.lock pins these skills by digest, so a wording nit is not worth a re-pin. ~keep
+"skills/release-workflow/SKILL.md" = ["DisjointPrefixes"]
+"skills/testing-conventions/SKILL.md" = ["LongSentences"]
 
 [engines.typos]
 # typos is opt-in in poly v2; this keeps the v1 default (on).

@@ -31,7 +31,7 @@ musl_mod = _load_script("csharp_musl_builder", _SCRIPTS_DIR / "musl_builder.py")
 # build-elixir-natives' takes a fourth parameter and calls build_in_docker positionally, so if it
 # won the shared sys.modules slot a call here would silently bind the wrong argument. Bind this
 # action's copy for the exec and restore whatever was there, so import order between test files
-# cannot decide which implementation build.py ends up holding. ~keep
+# cannot decide which implementation build.py ends up with. ~keep
 _previous_musl = sys.modules.get("musl_builder")
 sys.modules["musl_builder"] = musl_mod
 try:

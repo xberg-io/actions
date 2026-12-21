@@ -16,8 +16,8 @@ Before anything is uploaded or pushed it requires:
   already on it has the same bytes;
 - the legacy branch is absent or already points at the tagged commit.
 
-It then re-reads the tag, creates the legacy branch only if it is absent (a create-only push that fails if
-another run created it meanwhile), uploads the bundle only if the release lacks it, and confirms the tag
+It then rereads the tag, creates the legacy branch only if it is absent (a create-only push that fails if
+another run created it meanwhile). It uploads the bundle only if the release lacks it, and confirms the tag
 object and peeled commit did not change. Every partial state it can leave (branch created, asset not yet
 uploaded) is one a rerun accepts and completes, so rerun to recover; a rerun after success changes nothing.
 

@@ -92,7 +92,7 @@ function Resolve-PhysicalDirectory {
   # Component by component, because ResolveLinkTarget only resolves the LAST one while `pwd -P`
   # resolves every one. On macOS /var is itself a link to /private/var, so resolving only the leaf
   # leaves a workspace under $TMPDIR spelled differently from the same directory reached through
-  # the shell's own working directory -- and the containment check then rejects its own workspace.
+  # the shell's own working directory. The containment check then rejects its own workspace.
   # ResolveLinkTarget with $true follows chains itself and throws on a cycle. ~keep
   $current = $root
   foreach ($segment in $segments) {
@@ -152,7 +152,7 @@ function ConvertTo-FilterList {
     Split a newline-delimited action input into values, rejecting empty lines.
 
   .DESCRIPTION
-    Mirrors the args loop in run.sh. An empty line is rejected rather than dropped: an empty tag
+    Mirrors the arguments loop in run.sh. An empty line is rejected rather than dropped: an empty tag
     or full-name filter silently changes which tests run, and a caller who typed a blank line
     meant something else.
   #>

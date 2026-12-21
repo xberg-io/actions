@@ -58,7 +58,7 @@ Describe 'setup-go-cgo-env windows.ps1' {
 
         # ~keep Join-Path resolves the drive qualifier through the PowerShell provider, so the
         # script's own `Join-Path "C:\msys64\mingw64\bin" ...` on line 63 raises
-        # DriveNotFoundException on any POSIX host -- the script cannot otherwise be run to
+        # DriveNotFoundException on any POSIX host — the script cannot otherwise be run to
         # completion here at all. [IO.Path]::Combine is the same pure-string join without the
         # drive lookup, and yields byte-identical results to Join-Path for every other path
         # these tests use, on Windows and POSIX alike.
@@ -115,8 +115,8 @@ Describe 'setup-go-cgo-env windows.ps1' {
 
     It 'should_translate_a_windows_drive_path_into_its_msys2_equivalent' {
         # ~keep GITHUB_WORKSPACE is a Windows path with a drive letter, which cannot exist on
-        # this host, so the two directory probes are faked. The conversion itself -- the
-        # behaviour under test -- is pure string handling and runs identically on any OS.
+        # this host, so the two directory probes are faked. The conversion itself — the
+        # behaviour under test — is pure string handling and runs identically on any OS.
         $env:GITHUB_WORKSPACE = 'C:\ws'
         Mock Test-Path { $false } -ParameterFilter { $Path -like '*x86_64-pc-windows-gnu*' }
         Mock Test-Path { $true } -ParameterFilter { $Path -like 'C:\ws*target/release' }

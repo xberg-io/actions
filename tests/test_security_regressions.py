@@ -69,7 +69,7 @@ def _make_stub_bin(tmp_path: Path, name: str, body: str) -> Path:
 
 
 # ---------------------------------------------------------------------------
-# build-rust-cli: extra-cargo-args (blocker 1 — xargs -n1 word-splitting fix)
+# build-rust-cli: `extra-cargo-args` (blocker 1 — xargs -n1 word-splitting fix)
 # ---------------------------------------------------------------------------
 
 
@@ -570,7 +570,7 @@ def test_golangci_lint_version_accepts_semver_and_reaches_curl(tmp_path):
     """A well-formed version passes validation and the (stubbed) installer actually runs."""
     # The real step does `curl -sSfL URL -o FILE` then `sh FILE ...`. The stub must honor
     # `-o` and actually create that file (with a trivial, well-behaved install script) so the
-    # subsequent `sh` invocation has something real to run — a stub that only echoes its args
+    # subsequent `sh` invocation has something real to run. A stub that only echoes its arguments
     # would make the step fail for an unrelated reason (missing file) and mask what this test
     # is actually checking: that curl runs at all for a valid version.
     stub_bin = _make_stub_bin(

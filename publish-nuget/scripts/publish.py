@@ -143,7 +143,7 @@ def assert_packages_match_release(nupkg_files: list[Path], expected_version: str
         sys.exit(1)
 
     # ~keep The unparseable guard above exits on any None, so every entry is non-None here;
-    # re-bound into a narrowed list so the declared type says so rather than suppressing it.
+    # bound again into a narrowed list so the declared type says so rather than suppressing it.
     verified: list[tuple[str, str]] = [(name, version) for name, version in parsed if version is not None]
     mismatched = sorted(
         f"{name} carries {version}"

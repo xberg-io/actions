@@ -12,7 +12,7 @@ That is safe right up until a channel has been pointed at the release. A Homebre
 formula pins `root_url .../releases/download/<tag>` and a Scoop manifest pins the
 same asset URLs; once either is pushed to its public tap or bucket, the draft state
 stops being private bookkeeping and becomes a 404 for every `brew upgrade` and
-`scoop update` in the world — see xberg-io/crawlberg#41, where a re-drafted `v1.5.0`
+`scoop update` in the world. See xberg-io/crawlberg#41, where a redrafted `v1.5.0`
 left the tap advertising assets nobody could download.
 
 So retraction is conditional. No consumer published → retract. A consumer published
@@ -61,5 +61,5 @@ at them is.
 ## Notes
 
 - Requires `permissions: contents: write` on the calling job (or a token with it).
-- Idempotent: re-drafting an already-drafted release is a no-op that still reports
+- Idempotent: redrafting an already-drafted release is a no-op that still reports
   `retracted=true`.

@@ -2,7 +2,7 @@
 #
 # Inputs are typed rather than a free-form argv list. run-bats can splat a newline-delimited array
 # at a command safely; Invoke-Pester takes a configuration object, so the equivalent here would be
-# turning caller strings into cmdlet parameters -- an injection surface with no upside.
+# turning caller strings into cmdlet parameters — an injection surface with no upside.
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest

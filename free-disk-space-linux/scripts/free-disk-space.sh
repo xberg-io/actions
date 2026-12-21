@@ -9,7 +9,7 @@ echo "=== Removing unnecessary packages ==="
 # implementation, and /usr/local/bin/npm is only a symlink into it, so deleting it leaves a
 # dangling symlink rather than a clean absence: `npm` stays on PATH and every invocation fails
 # with ENOENT. That broke pnpm/action-setup in any job running this action first, and it presents
-# far from its cause -- xberg-enterprise's backend spec-drift check was red for days on
+# far from its cause. xberg-enterprise's backend spec-drift check was red for days on
 # "spawn npm ENOENT" while the drift it was meant to catch went unchecked. It is also a poor
 # trade: this path is a few hundred MB against the ~20 GB the entries below reclaim.
 sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true

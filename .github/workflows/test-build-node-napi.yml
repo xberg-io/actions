@@ -153,7 +153,7 @@ jobs:
 
       # A real matrix leg starts with no .node at the crate root; this job has
       # already run two builds, and the staging loop globs `*.node` there, so
-      # without this the musl leg also re-stages the earlier gnu binary. ~keep
+      # without this the musl leg also restages the earlier gnu binary. ~keep
       - name: Clear artifacts from the earlier legs
         shell: bash
         run: rm -f packages/node/*.node

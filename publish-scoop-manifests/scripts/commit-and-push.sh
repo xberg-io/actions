@@ -2,7 +2,7 @@
 # Commit the manifests render.py wrote and push them to the bucket's remote.
 #
 # Inputs (env):
-#   BUCKET_DIR         Checked-out bucket whose credentials allow pushing.
+#   `BUCKET_DIR`       Checked-out bucket whose credentials allow pushing.
 #   MANIFESTS_CHANGED  Newline-separated manifest paths render.py wrote.
 #   COMMIT_MESSAGE     Commit subject.
 #   GIT_USER_NAME      Committer name.

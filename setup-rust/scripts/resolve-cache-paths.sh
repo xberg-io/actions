@@ -11,13 +11,13 @@
 # A `--all-features` workspace target/ directory is tens of GB, and macOS
 # runners cannot compress and upload one inside a job's lifetime. Raising the
 # timeout does not fix this: the build already fits, and the save does not
-# converge -- it was still running 24 minutes in with no sign of completing.
+# converge — it was still running 24 minutes in with no sign of completing.
 #
 # Excluding it is affordable because sccache is configured with
 # SCCACHE_GHA_ENABLED (see configure-flags.sh), so compiled artifacts are
 # already cached through the Actions cache backend independently of this step.
-# What is lost is the part sccache does not cover -- build-script output and
-# proc-macro expansion -- not the compilation itself.
+# What is lost is the part sccache does not cover — build-script output and
+# proc-macro expansion — not the compilation itself.
 set -euo pipefail
 
 # shellcheck disable=SC2088 # the tilde is deliberate: these strings are never

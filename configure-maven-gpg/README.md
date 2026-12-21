@@ -3,7 +3,7 @@
 Prepare the GPG environment for Maven publishing. Two concerns rolled into one action:
 
 1. If `gpg2` is on the runner, shim it as `gpg` on PATH so the Maven GPG plugin invokes the right binary.
-2. Patch the legacy two-arg `<arg>--pinentry-mode</arg><arg>loopback</arg>` form in `pom.xml` to the single-arg `<arg>--pinentry-mode=loopback</arg>` form, which works across all Maven GPG plugin versions.
+2. Patch the legacy two-argument `<arg>--pinentry-mode</arg><arg>loopback</arg>` form in `pom.xml` to the single-argument `<arg>--pinentry-mode=loopback</arg>` form, which works across all Maven GPG plugin versions.
 
 ## Inputs
 

@@ -7,7 +7,7 @@ tap="${TAP:?TAP is required (e.g. xberg-io/tap)}"
 formulas_raw="${FORMULAS:?FORMULAS is required (newline-separated list)}"
 out_dir="${OUT_DIR:?OUT_DIR is required}"
 github_repo="${GITHUB_REPO:?GITHUB_REPO is required (e.g. xberg-io/foo)}"
-# When "false", stage the renamed tarball into OUT_DIR instead of uploading it here.
+# When "false", stage the renamed tarball into `OUT_DIR` instead of uploading it here.
 # A from-source bottle build can outlast the 1h GitHub App token TTL, so the caller
 # uploads afterwards with a freshly minted token rather than the one this build started
 # with (that stale-token 401 is what failed the rc.36 sequoia leg). Default "true" keeps
@@ -80,7 +80,7 @@ elif [[ "${RUNNER_OS:-}" == "Linux" ]]; then
   # the `run` install step with "undefined method 'run'", crawlberg v1.0.11/v1.0.12), so
   # core is pinned to its state as of the brew tag. A blobless shallow clone bounded to a
   # few days around the tag keeps this cheap; checkout under `set -e` fails loudly if
-  # no matching commit is found rather than silently re-introducing the skew.
+  # no matching commit is found rather than silently reintroducing the skew.
   core_repo="$(brew --repository homebrew/core)"
   pin_date="$(git -C "$brew_repo" log -1 --format=%cI HEAD)"
   window_start="$(date -u -d "${pin_date} - 3 days" +%Y-%m-%dT%H:%M:%SZ)"
@@ -104,7 +104,7 @@ trust_tap() {
   # mid-job, and the tap then failed five times under `retry` with
   # `Refusing to load formula xberg-io/tap/alef from untrusted tap xberg-io/tap`.
   #
-  # Trust therefore has to be granted BEFORE the tap, not after it -- `brew trust` resolves
+  # Trust therefore has to be granted BEFORE the tap, not after it — `brew trust` resolves
   # the name via `Tap.fetch` and does not need the tap on disk, whereas trusting afterwards
   # is dead code the tap never reaches.
   #
@@ -123,7 +123,7 @@ trust_tap() {
   # tap!` red herring several commands later. ~keep
   retry brew trust --tap "$tap"
 
-  # `brew trust` exiting 0 is not proof the entry landed -- the store is lock-guarded and
+  # `brew trust` exiting 0 is not proof the entry landed — the store is lock-guarded and
   # lives at a path that $XDG_CONFIG_HOME/$HOME can redirect out from under us. Read the
   # store back and assert the tap is in it. ~keep
   local trusted

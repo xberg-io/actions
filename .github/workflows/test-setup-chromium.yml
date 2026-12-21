@@ -82,7 +82,7 @@ jobs:
           "${{ steps.chromium.outputs.chromium-path }}" --version
           echo "✓ Version command works"
 
-      # chrome.exe has no --version on Windows; the version lives in the file metadata.
+      # chrome.exe has no `--version` on Windows; the version lives in the file metadata.
       - name: Test version output (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

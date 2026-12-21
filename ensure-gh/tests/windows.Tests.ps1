@@ -25,7 +25,7 @@ Describe 'ensure-gh windows.ps1' {
         $script:BinDir = "$($env:USERPROFILE)\AppData\Local\gh"
 
         # ~keep Every filesystem-touching cmdlet is mocked rather than allowed through: the
-        # script builds Windows paths by string concatenation ("$dir\gh.exe"), which on a
+        # script builds Windows paths by string concatenation (`"$dir\gh.exe"`), which on a
         # POSIX host would create one flat file with backslashes in its name instead of the
         # nested tree Windows makes. The path *strings* are the behaviour under test.
         Mock New-Item { }

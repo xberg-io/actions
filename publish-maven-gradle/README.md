@@ -75,7 +75,7 @@ jobs:
 | ------------------- | -------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `working-directory` | no       | `.`                               | Project root (containing `build.gradle.kts` or `build.gradle`).                                                                                                                                                                                              |
 | `gradle-task`       | no       | `publishAndReleaseToMavenCentral` | Gradle task to invoke.                                                                                                                                                                                                                                       |
-| `extra-args`        | no       | `""`                              | Additional Gradle args.                                                                                                                                                                                                                                      |
+| `extra-args`        | no       | `""`                              | Additional Gradle arguments.                                                                                                                                                                                                                                 |
 | `no-daemon`         | no       | `true`                            | Pass `--no-daemon` to Gradle.                                                                                                                                                                                                                                |
 | `setup-gradle`      | no       | `true`                            | Configure Gradle caching with `gradle/actions/setup-gradle@v6`; `gradle` comes from the runner or the caller.                                                                                                                                                |
 | `setup-java`        | no       | `true`                            | Install Java through mise.                                                                                                                                                                                                                                   |
@@ -87,4 +87,4 @@ jobs:
 
 If Gradle reports the version is already released or published (matched
 case-insensitively against the output), the action exits 0. This makes it
-safe to re-run a release workflow on a partially-published tag.
+safe to rerun a release workflow on a partially-published tag.

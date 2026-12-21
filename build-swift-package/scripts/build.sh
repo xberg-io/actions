@@ -85,7 +85,7 @@ for candidate in "${candidates[@]}"; do
   if [[ -d "$candidate" ]]; then
     # ~keep GNU form first, and the result is checked for digits. The BSD form does not
     # fail on Linux, it succeeds with the wrong thing: GNU stat reads `-f` as
-    # --file-system, treats '%m' as a filename, and prints filesystem details whose first
+    # `--file-system`, treats '%m' as a filename, and prints filesystem details whose first
     # field is `File: ...`. That string then reached `((mtime > out_mtime))`, where bash
     # evaluates it as an arithmetic expression and `set -u` aborts on the undefined name
     # `File`. BSD stat rejects `-c` outright, so trying GNU first fails cleanly there.

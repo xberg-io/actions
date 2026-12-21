@@ -22,7 +22,7 @@ from typing import Any
 
 # ~keep Import the sibling helper by path. Direct execution puts this directory on sys.path,
 # but the test suite loads these scripts through importlib.util.spec_from_file_location, which
-# does not -- so the bare import resolves only in production and fails under test.
+# does not — so the bare import resolves only in production and fails under test.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from release_lookup import find_release_by_tag

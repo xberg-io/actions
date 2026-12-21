@@ -117,7 +117,7 @@ LEGS = [
 
 def test_every_leg_survives_regardless_of_arrival_order(tmp_path):
     files = [_run_leg(tmp_path, name, exists) for name, exists in LEGS]
-    # Callers compare against the JSON strings "true"/"false", not Python/JSON booleans -- see
+    # Callers compare against the JSON strings "true"/"false", not Python/JSON booleans — see
     # test_write_result_emits_string_values_not_booleans for why that distinction matters.
     expected = {name: ("true" if exists else "false") for name, exists in LEGS}
 

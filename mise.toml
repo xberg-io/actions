@@ -33,13 +33,17 @@ run = ["uv sync --group dev --upgrade", "gau --update ."]
 
 [tasks.lint]
 description = "Run all linters and formatting checks via poly"
-run = ["poly lint .", """poly fmt . \
+run = [
+  "poly lint .",
+  """poly fmt . \
     --exclude '/.ai-rulez/index.md' \
     --exclude '/.ai-rulez/context/index.md' \
     --exclude '/.ai-rulez/rules/index.md' \
     --exclude '/.ai-rulez/skills/index.md' \
     --exclude '/.ai-rulez/skills/release-workflow/index.md' \
-    --exclude '/.ai-rulez/skills/testing-conventions/index.md'""", { task = "lint:bats" }]
+    --exclude '/.ai-rulez/skills/testing-conventions/index.md'""",
+  { task = "lint:bats" },
+]
 
 [tasks."lint:python"]
 description = "Lint and format-check Python with ruff"

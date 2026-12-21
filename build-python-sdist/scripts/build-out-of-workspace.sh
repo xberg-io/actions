@@ -82,12 +82,12 @@ PY
 }
 
 # ~keep maturin refuses to produce metadata when the crate manifest's `readme` names a
-# file it cannot open, and the isolated tree holds only the package dir and the crate —
+# file it cannot open, and the isolated tree holds only the package directory and the crate —
 # never the workspace-root README that `readme.workspace = true` resolves to (cargo
 # rewrites the inherited path relative to the package, e.g. `../../README.md`). Copy the
 # referenced file to where the isolated manifest expects it rather than dropping the key,
 # so the sdist keeps the real long_description instead of shipping an empty description.
-# Args: <iso root> <iso crate manifest> <real workspace root> <real crate dir>
+# Arguments: <iso root> <iso crate manifest> <real workspace root> <real crate dir>
 materialize_readme() {
   python3 - "$1" "$2" "$3" "$4" <<'PY'
 import os
@@ -158,7 +158,7 @@ if [ -f "$WORKSPACE_ROOT/$INPUT" ]; then
   FULL_MANIFEST_PATH="$WORKSPACE_ROOT/$INPUT"
   PARENT_DIR=$(dirname "$FULL_MANIFEST_PATH")
 
-  cp -r "$PARENT_DIR" "$BUILD_TEMP/crate"
+  cp -R "$PARENT_DIR" "$BUILD_TEMP/crate"
   cd "$BUILD_TEMP/crate"
 
   echo "Building sdist from manifest: $INPUT"
@@ -195,8 +195,8 @@ else
 
     ISO="$BUILD_TEMP/iso"
     mkdir -p "$ISO/$(dirname "$pkg_rel")" "$ISO/$(dirname "$crate_rel")"
-    cp -r "$FULL_PACKAGE_DIR" "$ISO/$pkg_rel"
-    cp -r "$CRATE_DIR" "$ISO/$crate_rel"
+    cp -R "$FULL_PACKAGE_DIR" "$ISO/$pkg_rel"
+    cp -R "$CRATE_DIR" "$ISO/$crate_rel"
     strip_internal_paths "$ISO/$crate_rel/Cargo.toml"
 
     python3 - "$WORKSPACE_ROOT/Cargo.toml" "$ISO/Cargo.toml" "$crate_rel" <<'PY'
@@ -238,14 +238,14 @@ PY
     (cd "$ISO" && (cargo generate-lockfile || {
       rm -f Cargo.lock
       cargo generate-lockfile
-    }))
+    }) )
 
     cd "$ISO/$pkg_rel"
     maturin sdist --out "$abs_output_dir"
     exit 0
   fi
 
-  cp -r "$FULL_PACKAGE_DIR" "$BUILD_TEMP/package"
+  cp -R "$FULL_PACKAGE_DIR" "$BUILD_TEMP/package"
   cd "$BUILD_TEMP/package"
 
   echo "Building sdist from package: $INPUT"
@@ -258,7 +258,7 @@ if [ -f Cargo.toml ] && grep -q 'workspace = true' Cargo.toml 2>/dev/null; then
 
   if grep -q "^\[workspace\.package\]" "$WORKSPACE_ROOT/Cargo.toml"; then
     # ~keep `sed '$d'` rather than `head -n -1`: negative counts are a GNU extension,
-    # and BSD head on the macOS runners answers "head: illegal line count -- -1" and
+    # and BSD head on the macOS runners answers "head: illegal line count — -1" and
     # exits 1, which under `set -euo pipefail` kills the whole build. Both spellings
     # drop the trailing `[next.section]` header the range match includes.
     ws_section=$(sed -n '/^\[workspace\.package\]/,/^\[/p' "$WORKSPACE_ROOT/Cargo.toml" | sed '$d')

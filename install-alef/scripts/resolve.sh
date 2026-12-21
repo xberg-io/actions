@@ -71,9 +71,9 @@ install_ref=""
 if [[ "$version" == "main" ]]; then
   install_ref="main"
   set +e +o pipefail
-  sha="$(curl --silent --fail ${auth_args[@]+"${auth_args[@]}"} \
-    "https://api.github.com/repos/xberg-io/alef/commits/main" |
-    grep -m1 '"sha"' | sed -E 's/.*"([0-9a-f]+)".*/\1/')"
+  commit="$(curl --silent --fail ${auth_args[@]+"${auth_args[@]}"} \
+    "https://api.github.com/repos/xberg-io/alef/commits/main")"
+  sha="$(grep -m1 '"sha"' <<<"$commit" | sed -E 's/.*"([0-9a-f]+)".*/\1/')"
   set -eo pipefail
   if [[ -n "$sha" ]]; then
     resolved_version="main-${sha:0:12}"

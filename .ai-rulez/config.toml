@@ -1,4 +1,3 @@
-
 version = "5.0"
 name = 'actions'
 description = 'xberg-io CI/CD actions'

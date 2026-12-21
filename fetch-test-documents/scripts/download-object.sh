@@ -2,7 +2,7 @@
 # Downloads one content-addressed object into the cache store, verifying its sha256. Invoked once
 # per unique object, in parallel, by fetch.sh via xargs -P.
 #
-# Args: $1 = sha256, $2 = bucket name, $3 = cache dir (objects live at <cache-dir>/objects/<sha256>)
+# Arguments: $1 = sha256, $2 = bucket name, $3 = cache directory (objects live at <cache-dir>/objects/<sha256>)
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -178,7 +178,7 @@ Assert-LibheifVersion -Packages $heifPackages
 # Neither branch above proves zlib is on disk: the install path prints its "✓" whenever the
 # vcpkg call merely does not throw, and the cache path prints one unconditionally. When the port
 # is actually missing, nothing notices until `xberg-libwpd`'s build.rs probe finds no archive and
-# emits its deliberate loud-failure stem -- surfacing ~45 minutes later, in a different step, as
+# emits its deliberate loud-failure stem — surfacing ~45 minutes later, in a different step, as
 # `rust-lld: could not open 'zlibstatic.lib'`, which reads like a wrong-library-name bug rather
 # than a missing dependency. That is how the Elixir NIF Windows leg failed for v1.1.0 and v1.1.1,
 # taking the Hex publish down with it. Check the artifact itself, using the same stem list

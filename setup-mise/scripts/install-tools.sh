@@ -9,13 +9,13 @@
 # install; a version no lock covers installs unlocked, with a notice.
 #
 # INSTALL_TOOLS_FALLBACK_ROOT, when set, is a directory whose mise config selects a tool without a version that
-# the caller's config does not declare: the composites pass this repository's root, so such a tool installs the
-# one version this repository's mise.toml selects, --locked against its mise.lock, with a notice. The caller's
+# the caller's config does not declare. The composites pass this repository's root, so such a tool installs the
+# one version this repository's mise.toml selects, `--locked` against its mise.lock, with a notice. The caller's
 # MISE_ENV, MISE_<TOOL>_VERSION and config-file overrides do not apply there. A fallback version that lock lacks,
 # or lacks for the runner's platform, fails, as does a short name that matches more than one of its tools.
 #
-# INSTALL_TOOLS_SKIP_UNLOCKED_PLATFORM=true makes the requested tools optional on a platform their lock leaves out:
-# a tool that installs --locked, at a version an active lock (or the fallback lock) pins without an entry for this
+# INSTALL_TOOLS_SKIP_UNLOCKED_PLATFORM=true makes the requested tools optional on a platform their lock leaves out.
+# A tool that installs `--locked`, at a version an active lock (or the fallback lock) pins without an entry for this
 # runner's platform, is skipped with a warning instead of failing. Every other failure still fails.
 #
 # The caller's config is trusted for these mise calls, through MISE_TRUSTED_CONFIG_PATHS (a value the job sets is
@@ -228,8 +228,8 @@ lock_covers_platform() {
 }
 
 # Whether to skip <id> at the given versions, with a warning, under INSTALL_TOOLS_SKIP_UNLOCKED_PLATFORM=true. It
-# skips when a lock pins every version and none of those locks has this runner's platform for it, so a --locked
-# install has no URL to fetch. The locks are the ones named after "--", or the active ones. A version no lock pins
+# skips when a lock pins every version and none of those locks has this runner's platform for it, so a `--locked`
+# install has no URL to fetch. The locks are the ones named after `--`, or the active ones. A version no lock pins
 # is not skipped.
 skip_unlocked_platform() {
   local id="$1" versions=() version lock platform pinned
@@ -257,7 +257,7 @@ skip_unlocked_platform() {
     "cannot fetch it. Add $platform to lockfile_platforms and run mise lock to install it on this runner."
 }
 
-# Whether the job's own MISE_LOCKED makes `mise install` run --locked.
+# Whether the job's own MISE_LOCKED makes `mise install` run `--locked`.
 locked_mode() {
   case "$(tr '[:upper:]' '[:lower:]' <<<"${MISE_LOCKED:-}")" in
   1 | true | yes | on) return 0 ;;

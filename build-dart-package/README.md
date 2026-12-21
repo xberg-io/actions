@@ -64,7 +64,7 @@ Skip the Flutter setup if the workflow already installed it:
 - The crate builds via `cargo build --manifest-path <package-dir>/Cargo.toml`,
   which works whether the crate is a member of a root `[workspace]` or
   deliberately excluded from one (e.g. a standalone cdylib with its own path
-  deps). The artifact's target directory is resolved via `cargo metadata`
+  dependencies). The artifact's target directory is resolved via `cargo metadata`
   (`target_directory`) rather than assumed to be `$GITHUB_WORKSPACE/target`,
   since an excluded crate builds into its own `target/` next to its
   `Cargo.toml`.

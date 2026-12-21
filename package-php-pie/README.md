@@ -1,6 +1,6 @@
 # package-php-pie
 
-Wraps `alef publish package --lang php` to produce a PIE-conventional pre-built
+Wraps `alef publish package --lang php` to produce a PIE-conventional prebuilt
 binary archive ready for distribution. All filename formatting and archive
 construction logic lives in alef; this action is a thin orchestration wrapper
 that validates inputs, invokes alef, locates the produced archive, and exposes
@@ -15,7 +15,7 @@ already be built — use
 
 ## PIE filename convention
 
-PIE (PHP Installer for Extensions) expects pre-built archives to follow a
+PIE (PHP Installer for Extensions) expects prebuilt archives to follow a
 predictable naming scheme so the installer can select the correct binary for
 the running PHP environment:
 
@@ -34,7 +34,7 @@ For the full PIE specification see <https://github.com/php/pie>.
 
 Consumers of the produced archives must declare `pre-packaged-binary` as their
 `download-url-method` in their root `composer.json` so PIE knows to fetch
-pre-built binaries from GitHub Releases rather than attempting to compile from
+prebuilt binaries from GitHub Releases rather than attempting to compile from
 source:
 
 ```json

@@ -1,4 +1,4 @@
-# Upstreams that publish no major tag; gau keeps their full tag and --lint-pins accepts it.
+# Upstreams that publish no major tag; gau keeps their full tag and `--lint-pins` accepts it.
 [update]
 allow_full = [
   "cargo-bins/cargo-binstall",

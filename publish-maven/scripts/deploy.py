@@ -18,7 +18,7 @@ from xml.sax.saxutils import escape as xml_escape
 # ~keep Sonatype names the offending coordinate in its rejection, so the version that already
 # exists is recoverable from the log. Reading it is what makes the already-published skip
 # version-aware: without it a conflict on a stale artifact's version is indistinguishable from an
-# idempotent re-run of the release, which is how a release reports success having published
+# idempotent rerun of the release, which is how a release reports success having published
 # nothing. The Central Portal reports a purl (`pkg:maven/<group>/<artifact>@<version>`); older
 # staging endpoints report `maven:/<group>:<artifact>:<version>`.
 PURL_VERSION_PATTERN = re.compile(r"pkg:maven/[^\s@'\"]+@([^\s'\",)\]]+)", re.IGNORECASE)

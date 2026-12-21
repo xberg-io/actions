@@ -2,7 +2,7 @@
 
 Post-publish finalization. Edits the GitHub Release from draft → published,
 sets or clears the prerelease flag, optionally creates a Go module tag,
-and writes a step summary. Idempotent — safe to re-run.
+and writes a step summary. Idempotent — safe to rerun.
 
 ## Inputs
 
@@ -46,4 +46,4 @@ and writes a step summary. Idempotent — safe to re-run.
   the pattern used by `retag-for-republish`. If the tag already exists,
   the action treats this as success.
 - Requires `permissions: contents: write` on the calling job.
-- Writes a multi-line summary to `$GITHUB_STEP_SUMMARY`.
+- Writes a multiline summary to `$GITHUB_STEP_SUMMARY`.

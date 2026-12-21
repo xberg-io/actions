@@ -94,7 +94,7 @@ Export-ModuleMember -Function New-PesterConfiguration, Invoke-Pester
     }
 
     # PSModulePath has to be reassigned inside the child: pwsh prepends the user, shared and
-    # system module directories to whatever it inherits, so an inherited value alone would leave
+    # system module directories to whatever it inherits. An inherited value alone would leave
     # the machine's real Pester ahead of the fake one these tests depend on. ~keep
     $modulePathLiteral = ([string]$Environment['PSModulePath']).Replace("'", "''")
     $scriptLiteral = $script:RunScript.Replace("'", "''")
@@ -350,7 +350,7 @@ Describe 'run.ps1' {
   It 'should_reject_the_test_path_when_it_is_a_symbolic_link' -Skip:$IsWindows {
     # Not skipped for convenience: creating a symbolic link on Windows needs Developer Mode or
     # SeCreateSymbolicLinkPrivilege, neither of which a GitHub-hosted runner grants by default,
-    # so the fixture -- not the control -- is what would fail there. ~keep
+    # so the fixture — not the control — is what would fail there. ~keep
     $link = Join-Path $script:Workspace 'linked-tests'
     if (-not (Test-Path -LiteralPath $link)) {
       New-Item -ItemType SymbolicLink -Path $link -Target $script:SuiteDirectory | Out-Null

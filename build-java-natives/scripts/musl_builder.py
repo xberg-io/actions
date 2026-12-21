@@ -72,9 +72,9 @@ def build_in_docker(
         "docker",
         "run",
         "--rm",
-        # Without --platform, docker pulls the host-arch image while the linker below is set for
+        # Without `--platform`, docker pulls the host-arch image while the linker below is set for
         # `target`, so an aarch64 build on an x86_64 runner links against host gcc. get_alpine_arch
-        # both supplies this value and rejects targets Alpine has no image for -- it is a guard, not
+        # both supplies this value and rejects targets Alpine has no image for — it is a guard, not
         # a dead call. Docker normalises the Alpine arch spellings (aarch64 -> arm64, x86_64 ->
         # amd64), so they can be passed through verbatim. ~keep
         "--platform",

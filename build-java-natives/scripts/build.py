@@ -25,7 +25,7 @@ from pathlib import Path
 from musl_builder import build_or_fallback
 
 # A dry run still stages at the real path so the action's outputs stay usable, so the payload has
-# to be what distinguishes it. It is non-empty and self-describing rather than zero bytes, and
+# to be what distinguishes it. It is nonempty and self-describing rather than zero bytes, and
 # carries no ELF/Mach-O/PE magic, which is what stage-java-natives rejects it on. ~keep
 DRY_RUN_PLACEHOLDER = b"build-java-natives dry-run placeholder -- not a shared library\n"
 

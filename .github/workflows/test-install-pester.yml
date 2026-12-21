@@ -16,7 +16,7 @@ permissions:
 
 # ~keep One declared version per workflow. tests/test_workflow_action_pins.py requires every
 # install-pester call site to name a version, so the number lives here once instead of being
-# repeated -- or, worse, omitted and left to the action default.
+# repeated — or, worse, omitted and left to the action default.
 env:
   PESTER_VERSION: "6.2.0"
 
