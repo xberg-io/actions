@@ -4,6 +4,13 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.54.7] - 2026-12-21
+
+### Fixed
+
+- `publish-maven-gradle` prints Gradle's output when the version check cannot read a version. It discarded that
+  output, so a failed release gave no cause.
+
 ## [1.54.6] - 2026-12-12
 
 ### Fixed
@@ -21,13 +28,6 @@ All notable changes to xberg-io/actions are documented in this file.
   and the one-library-per-classifier check is unchanged (#148).
 - The `publish-pypi-tools` test reads the uv version the publisher installs from `mise.toml` instead of hardcoding
   0.13.9, so a toolchain baseline bump no longer turns main red (#151).
-
-### Fixed
-
-- `stage-java-natives` stages versioned shared libraries such as `libonnxruntime.so.1`, not only `*.so`,
-  `*.dylib` and `*.dll`. Before, a Java jar kept the native library and dropped the runtime that library names
-  in `NEEDED`, so the jar failed to load on a Linux host with no matching system copy. The check that each
-  classifier holds exactly one `lib{lib-name}` file is unchanged.
 
 ## [1.54.4] - 2026-12-11
 
