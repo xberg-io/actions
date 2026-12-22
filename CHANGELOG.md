@@ -4,6 +4,12 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.54.8] - 2026-12-22
+
+### Fixed
+
+- `verify-install` with `regenerate: true` runs `alef test-apps generate`; alef 1.0 removed `alef e2e generate --registry`.
+
 ## [1.54.7] - 2026-12-21
 
 ### Fixed

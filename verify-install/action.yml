@@ -10,7 +10,7 @@ description: >
   setup-* action upstream. The action does NOT install toolchains.
 
   Expects a `test_apps/<language>/` directory in the repo (committed). If
-  missing, runs `alef e2e generate --registry` first.
+  missing, runs `alef test-apps generate` first.
 
 inputs:
   language:
@@ -49,7 +49,7 @@ inputs:
     default: "true"
   regenerate:
     description: >
-      Run `alef e2e generate --registry` before installing. Set to true if
+      Run `alef test-apps generate` before installing. Set to true if
       the repo doesn't commit test_apps/, false (default) if it does.
     required: false
     default: "false"
@@ -65,7 +65,7 @@ runs:
           echo "::error::alef not on PATH; call install-alef@v1 before this action"
           exit 1
         fi
-        alef e2e generate --registry
+        alef test-apps generate
 
     - name: Verify install + smoke
       shell: bash
