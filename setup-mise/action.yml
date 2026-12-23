@@ -82,7 +82,7 @@ runs:
     - name: Install mise and tools
       uses: jdx/mise-action@v5
       with:
-        version: "2026.10.24"
+        version: "2026.12.16"
         working_directory: ${{ inputs.working-directory }}
         # ~keep `tools` installs exactly the tools it names in the next step, so the whole config is not installed
         # ~keep first unless install-args asks for some of it too.

@@ -4,6 +4,13 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.55.0] - 2026-12-23
+
+### Changed
+
+- `setup-mise` installs mise 2026.12.16. It removes the `env.mise.*` directives, the `value`/`values` keys of
+  `_.file`, `_.path` and `_.source`, and the `shorthands_file` setting (deprecated, removed in 2026.12.0).
+
 ## [1.54.8] - 2026-12-22
 
 ### Fixed
