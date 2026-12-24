@@ -437,6 +437,23 @@ def deploy_and_cleanup(
             Path(settings_file).unlink(missing_ok=True)
 
 
+# ~keep A property can activate a profile that binds a publishing goal to `verify`. Maven uses the last value of a
+# repeated property, so these go after the caller's.
+SKIP_PUBLISHING = ("-DskipPublishing=true", "-Dmaven.deploy.skip=true", "-DskipNexusStagingDeployMojo=true")
+
+
+def maven_properties(extra_args: str) -> list[str]:
+    """Return the `-Dname=value` and `-D name=value` properties of `extra_args`, without goals or profiles."""
+    properties = []
+    arguments = iter(extra_args.split())
+    for argument in arguments:
+        if argument == "-D":
+            argument += next(arguments, "")
+        if argument.startswith("-D") and argument != "-D":
+            properties.append(argument)
+    return properties
+
+
 def main() -> None:
     pom_file = os.environ.get("INPUT_POM_FILE", "")
     maven_profile = os.environ.get("INPUT_MAVEN_PROFILE", "publish")
@@ -472,9 +489,8 @@ def main() -> None:
 
     if dry_run:
         print(f"[dry-run] mvn clean deploy {' '.join(mvn_args)}")
-        # ~keep Only properties: a goal or profile in extra-args could make the dry run publish.
-        properties = [argument for argument in extra_args.split() if argument.startswith("-D")]
-        command = ["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress", *properties]
+        command = ["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress"]
+        command += [*maven_properties(extra_args), *SKIP_PUBLISHING]
         sys.exit(subprocess.run(command, check=False).returncode)
 
     deploy_and_cleanup(mvn_args, deploy_timeout, expected_version, pom_verified, settings_file)

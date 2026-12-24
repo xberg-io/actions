@@ -260,11 +260,19 @@ def test_dry_run_exits_with_the_status_of_mvn_verify(tmp_path: Path, monkeypatch
     monkeypatch.setenv("INPUT_POM_FILE", pom)
     monkeypatch.setenv("INPUT_DRY_RUN", "true")
     monkeypatch.setenv("INPUT_EXPECTED_VERSION", "1.19.0")
-    monkeypatch.setenv("INPUT_EXTRA_ARGS", "-Dgpg.skip=true deploy -P release")
+    monkeypatch.setenv(
+        "INPUT_EXTRA_ARGS", "-Dgpg.skip=true deploy -P release -D skipTests=true -Dmaven.deploy.skip=false -D"
+    )
     monkeypatch.delenv("INPUT_REQUIRED_NOTICE_FILES", raising=False)
 
     with pytest.raises(SystemExit) as exc_info:
         maven_mod.main()
 
     assert exc_info.value.code == returncode
-    assert commands == [["mvn", "-f", pom, "clean", "verify", "-B", "--no-transfer-progress", "-Dgpg.skip=true"]]
+    assert commands == [
+        [
+            *("mvn", "-f", pom, "clean", "verify", "-B", "--no-transfer-progress"),
+            *("-Dgpg.skip=true", "-DskipTests=true", "-Dmaven.deploy.skip=false"),
+            *("-DskipPublishing=true", "-Dmaven.deploy.skip=true", "-DskipNexusStagingDeployMojo=true"),
+        ]
+    ]
