@@ -81,3 +81,12 @@ Add to your `build.zig.zon`:
 	xberg_assert_status 0
 	[ "$(grep -Fc '.@"crawlberg-zig" = .{' "$XBERG_TRACE")" = 1 ]
 }
+
+@test "should_replace_the_stale_hash_when_the_block_names_the_same_url" {
+	run_script $'<!-- zig-fetch -->\n        .url = "https://example.invalid/demo.tar.gz",\n        .hash = "1220old",'
+
+	xberg_assert_status 0
+	xberg_assert_output "Zig hash updated in release notes"
+	xberg_assert_trace api -X PATCH repos/example/project/releases/4242 -f tag_name=v1.2.3 \
+		-f $'body=<!-- zig-fetch -->\n        .url = "https://example.invalid/demo.tar.gz",\n        .hash = "1220abc",'
+}

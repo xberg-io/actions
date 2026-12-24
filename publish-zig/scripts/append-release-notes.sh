@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Append the Zig fetch block to a GitHub Release's notes, once.
+# Append the Zig fetch block to a GitHub Release's notes once, and keep its hash current.
 #
 # Env: GH_TOKEN, GITHUB_REPOSITORY, RELEASE_ID, TAG, PKG_NAME, URL, HASH
 set -euo pipefail
@@ -41,5 +41,17 @@ if ! grep -q "<!-- zig-fetch -->" <<<"$body"; then
     -f body="$new_body" >/dev/null
   echo "Release notes updated with Zig fetch block"
 else
-  echo "Zig fetch block already present in release notes"
+  # ~keep The block must name the hash of the asset published now, or `zig fetch` rejects it.
+  refreshed=$(awk -v url="$URL" -v hash="$HASH" '
+    index($0, ".url = \"" url "\",") { matched = 1 }
+    matched && /\.hash = "/ { sub(/\.hash = "[^"]*"/, ".hash = \"" hash "\""); matched = 0 }
+    { print }' <<<"$body")
+  if [[ "$refreshed" != "$body" ]]; then
+    gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+      -f tag_name="$TAG" \
+      -f body="$refreshed" >/dev/null
+    echo "Zig hash updated in release notes"
+  else
+    echo "Zig fetch block already present in release notes"
+  fi
 fi
