@@ -90,3 +90,14 @@ Add to your `build.zig.zon`:
 	xberg_assert_trace api -X PATCH repos/example/project/releases/4242 -f tag_name=v1.2.3 \
 		-f $'body=<!-- zig-fetch -->\n        .url = "https://example.invalid/demo.tar.gz",\n        .hash = "1220abc",'
 }
+
+@test "should_fail_without_patching_when_the_release_cannot_be_read" {
+	xberg_stub gh \
+		'if [ "$1" = api ] && [ "$2" = -X ]; then printf "%s\n" "$@" >>"$XBERG_TRACE"; exit 0; fi' \
+		'echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1'
+	run_script "ignored"
+
+	xberg_assert_status 1
+	xberg_assert_output "gh: Bad Gateway (HTTP 502)"
+	xberg_assert_trace_empty
+}

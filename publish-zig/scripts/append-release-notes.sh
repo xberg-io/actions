@@ -18,8 +18,8 @@ fi
 # `gh release edit <tag>` resolve via /releases/tags/<tag>, which
 # 404s on drafts. The Resolve-release-id step ran first and gave us
 # an id that works for both draft and published releases.
-body=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
-  --jq '.body // ""' 2>/dev/null || echo "")
+# ~keep A failed read must stop here: treated as empty, the PATCH below would replace the notes.
+body=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.body // ""')
 # Append a Zig fetch block (idempotent: only append once).
 if ! grep -q "<!-- zig-fetch -->" <<<"$body"; then
   # ~keep printf, not $'...' spliced around the variables: the previous one-liner left the
