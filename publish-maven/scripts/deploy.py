@@ -472,7 +472,9 @@ def main() -> None:
 
     if dry_run:
         print(f"[dry-run] mvn clean deploy {' '.join(mvn_args)}")
-        command = ["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress", *extra_args.split()]
+        # ~keep Only properties: a goal or profile in extra-args could make the dry run publish.
+        properties = [argument for argument in extra_args.split() if argument.startswith("-D")]
+        command = ["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress", *properties]
         sys.exit(subprocess.run(command, check=False).returncode)
 
     deploy_and_cleanup(mvn_args, deploy_timeout, expected_version, pom_verified, settings_file)
