@@ -142,3 +142,40 @@ EOF
 	[ "$status" -eq 0 ]
 	[ "$(cat "$ROOT/closure-call")" = "$ROOT/ws"$'\n'"sdist --manifest-path $ROOT/ws/crates/binding/Cargo.toml --out $ROOT/ws/dist" ]
 }
+
+@test "should_keep_workspace_lock_when_isolating_a_split_layout" {
+	mkdir -p "$ROOT/ws/python" "$ROOT/ws/crates/core"
+	printf '[tool.maturin]\nmanifest-path = "../crates/core/Cargo.toml"\n' >"$ROOT/ws/python/pyproject.toml"
+	printf '[package]\nname = "core"\nversion = "1"\n' >"$ROOT/ws/crates/core/Cargo.toml"
+	printf '[workspace]\nresolver = "2"\n' >"$ROOT/ws/Cargo.toml"
+	printf 'locked-versions\n' >"$ROOT/ws/Cargo.lock"
+	xberg_stub cargo 'printf "%s\n" "$*" >> "'"$ROOT"'/calls"'
+	xberg_stub maturin 'cp ../Cargo.lock "'"$ROOT"'/shipped.lock"'
+	run bash "$SCRIPT" python "$ROOT/out" "$ROOT/ws"
+	[ "$status" -eq 0 ]
+	[ "$(cat "$ROOT/calls")" = "update --workspace" ]
+	[ "$(cat "$ROOT/shipped.lock")" = "locked-versions" ]
+}
+
+@test "should_keep_workspace_lock_for_a_normal_package" {
+	mkdir -p "$ROOT/ws/pkg"
+	printf '[package]\nname = "pkg"\nversion = "1"\n' >"$ROOT/ws/pkg/Cargo.toml"
+	printf 'locked-versions\n' >"$ROOT/ws/Cargo.lock"
+	xberg_stub cargo 'printf "%s\n" "$*" >> "'"$ROOT"'/calls"'
+	xberg_stub maturin 'cp Cargo.lock "'"$ROOT"'/shipped.lock"'
+	run bash "$SCRIPT" pkg "$ROOT/out" "$ROOT/ws"
+	[ "$status" -eq 0 ]
+	[ "$(cat "$ROOT/calls")" = "update --workspace" ]
+	[ "$(cat "$ROOT/shipped.lock")" = "locked-versions" ]
+}
+
+@test "should_fail_when_the_locked_resolution_fails" {
+	mkdir -p "$ROOT/ws/pkg"
+	printf '[package]\nname = "pkg"\nversion = "1"\n' >"$ROOT/ws/pkg/Cargo.toml"
+	printf 'locked-versions\n' >"$ROOT/ws/Cargo.lock"
+	xberg_stub cargo 'exit 41'
+	xberg_stub maturin 'touch "'"$ROOT"'/built"'
+	run bash "$SCRIPT" pkg "$ROOT/out" "$ROOT/ws"
+	[ "$status" -eq 41 ]
+	[ ! -e "$ROOT/built" ]
+}

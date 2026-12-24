@@ -60,6 +60,16 @@ trap 'rm -rf "$BUILD_TEMP"' EXIT
 WORKSPACE_ROOT="$(cd "$WORKSPACE_ROOT" && pwd)"
 mkdir -p "$OUTPUT_DIR"
 
+# ~keep `cargo generate-lockfile` resolves from scratch and would discard the workspace's locked
+# versions. `cargo update --workspace` keeps them and only reconciles what the isolated tree changed.
+resolve_lockfile() {
+  if [ -f Cargo.lock ]; then
+    cargo update --workspace
+  else
+    cargo generate-lockfile
+  fi
+}
+
 strip_internal_paths() {
   python3 - "$1" <<'PY'
 import re, sys
@@ -235,10 +245,7 @@ PY
     if [ -f "$WORKSPACE_ROOT/Cargo.lock" ]; then
       cp "$WORKSPACE_ROOT/Cargo.lock" "$ISO/Cargo.lock"
     fi
-    (cd "$ISO" && (cargo generate-lockfile || {
-      rm -f Cargo.lock
-      cargo generate-lockfile
-    }) )
+    (cd "$ISO" && resolve_lockfile)
 
     cd "$ISO/$pkg_rel"
     maturin sdist --out "$abs_output_dir"
@@ -303,6 +310,6 @@ fi
 
 strip_internal_paths Cargo.toml
 
-cargo generate-lockfile
+resolve_lockfile
 
 maturin sdist --out "$OUTPUT_DIR"
