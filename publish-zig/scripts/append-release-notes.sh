@@ -42,10 +42,19 @@ if ! grep -q "<!-- zig-fetch -->" <<<"$body"; then
   echo "Release notes updated with Zig fetch block"
 else
   # ~keep The block must name the hash of the asset published now, or `zig fetch` rejects it.
+  # Only the entry after the marker that names this URL changes, in either field order.
   refreshed=$(awk -v url="$URL" -v hash="$HASH" '
-    index($0, ".url = \"" url "\",") { matched = 1 }
-    matched && /\.hash = "/ { sub(/\.hash = "[^"]*"/, ".hash = \"" hash "\""); matched = 0 }
-    { print }' <<<"$body")
+    { lines[NR] = $0 }
+    /<!-- zig-fetch -->/ { in_block = 1 }
+    /= \.\{/ { hash_line = 0; matched = 0 }
+    in_block && index($0, ".url = \"" url "\",") { matched = 1 }
+    in_block && /\.hash = "/ { hash_line = NR }
+    matched && hash_line {
+      sub(/\.hash = "[^"]*"/, ".hash = \"" hash "\"", lines[hash_line])
+      in_block = 0; matched = 0
+    }
+    /^[[:space:]]*\}/ { hash_line = 0; matched = 0 }
+    END { for (i = 1; i <= NR; i++) print lines[i] }' <<<"$body")
   if [[ "$refreshed" != "$body" ]]; then
     gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
       -f tag_name="$TAG" \
