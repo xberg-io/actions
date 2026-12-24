@@ -15,41 +15,68 @@ esac
 """
 
 
-def _upload(tmp_path: Path, listing: str, update_existing: str) -> tuple[list[str], str]:
+_STUB_ZIG = """#!/usr/bin/env bash
+if [[ "$1" == "fetch" ]]; then
+  printf 'hash-of-%s\\n' "$(cat "$2")"
+fi
+"""
+
+_STUB_SHA256SUM = """#!/usr/bin/env bash
+printf 'sha-of-%s  %s\\n' "$(cat "$1")" "$1"
+"""
+
+
+def _step(step_id: str) -> dict:
     action = yaml.safe_load(_ACTION.read_text())
-    step = next(step for step in action["runs"]["steps"] if step.get("id") == "upload")
-    stub = tmp_path / "bin" / "gh"
-    stub.parent.mkdir()
-    stub.write_text(_STUB_GH)
-    stub.chmod(0o755)
-    tarball = tmp_path / "pkg-v1.0.0.tar.gz"
-    tarball.write_bytes(b"rebuilt-bytes")
-    calls = tmp_path / "calls"
-    output = tmp_path / "output"
+    return next(step for step in action["runs"]["steps"] if step.get("id") == step_id)
+
+
+def _run(tmp_path: Path, step_id: str, stubs: dict[str, str], **variables: str) -> str:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    for name, body in stubs.items():
+        stub = bin_dir / name
+        stub.write_text(body)
+        stub.chmod(0o755)
+    output = tmp_path / f"{step_id}-output"
     output.touch()
     env = dict(
         os.environ,
-        PATH=f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
-        GH_CALLS=str(calls),
-        GH_ASSET_LISTING=listing,
+        PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         GITHUB_REPOSITORY="example/project",
         GITHUB_OUTPUT=str(output),
         RUNNER_TEMP=str(tmp_path),
         TAG="v1.0.0",
-        RELEASE_ID="7",
-        TARBALL_PATH_FALLBACK=str(tarball),
-        TARBALL_NAME_FALLBACK=tarball.name,
+        TARBALL_PATH_FALLBACK=str(tmp_path / "pkg-v1.0.0.tar.gz"),
+        TARBALL_NAME_FALLBACK="pkg-v1.0.0.tar.gz",
         TARBALL_PATH_ALEF="",
         TARBALL_NAME_ALEF="",
         TARBALL_PATH_MULTI="",
         TARBALL_NAME_MULTI="",
-        UPDATE_EXISTING=update_existing,
         USE_ALEF="false",
         MULTI_FFI_DIR="",
+        **variables,
     )
-    result = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True, text=True, check=False)
+    script = _step(step_id)["run"]
+    result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
-    return calls.read_text().splitlines(), output.read_text()
+    return output.read_text()
+
+
+def _upload(tmp_path: Path, listing: str, update_existing: str) -> tuple[list[str], str]:
+    tarball = tmp_path / "pkg-v1.0.0.tar.gz"
+    tarball.write_bytes(b"rebuilt-bytes")
+    calls = tmp_path / "calls"
+    output = _run(
+        tmp_path,
+        "upload",
+        {"gh": _STUB_GH},
+        GH_CALLS=str(calls),
+        GH_ASSET_LISTING=listing,
+        RELEASE_ID="7",
+        UPDATE_EXISTING=update_existing,
+    )
+    return calls.read_text().splitlines(), output
 
 
 def _uploads(calls: list[str]) -> list[str]:
@@ -58,11 +85,31 @@ def _uploads(calls: list[str]) -> list[str]:
 
 def test_should_keep_the_published_asset_when_update_existing_is_false(tmp_path):
     calls, output = _upload(tmp_path, "11 uploaded", "false")
-    published = tmp_path / "published-zig-asset" / "pkg-v1.0.0.tar.gz"
     assert _uploads(calls) == []
     assert [call for call in calls if "DELETE" in call] == []
-    assert published.read_bytes() == b"published-bytes"
-    assert output == f"tarball-path={published}\n"
+    assert (tmp_path / "pkg-v1.0.0.tar.gz").read_bytes() == b"published-bytes"
+    assert output == ""
+
+
+def test_should_report_the_hashes_of_the_kept_asset(tmp_path):
+    _upload(tmp_path, "11 uploaded", "false")
+
+    output = _run(
+        tmp_path,
+        "resolve",
+        {"zig": _STUB_ZIG, "sha256sum": _STUB_SHA256SUM},
+        DRY_RUN="false",
+        PKG_NAME="pkg",
+        GITHUB_SERVER_URL="https://github.example",
+    )
+
+    assert output.splitlines() == [
+        "tarball-url=https://github.example/example/project/releases/download/v1.0.0/pkg-v1.0.0.tar.gz",
+        "zig-hash=hash-of-published-bytes",
+        "tarball-sha256=sha-of-published-bytes",
+        "package-name=pkg",
+    ]
+    assert _step("resolve")["env"]["TARBALL_PATH_FALLBACK"] == "${{ steps.package.outputs.tarball-path }}"
 
 
 def test_should_replace_the_published_asset_when_update_existing_is_true(tmp_path):

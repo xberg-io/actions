@@ -588,9 +588,10 @@ runs:
 
         # ~keep The raw /releases/{id}/assets endpoint answers 422 "already_exists" on a name
         # collision, so an existing asset is either kept or deleted here. Keeping it exits the
-        # step and hands its bytes to the hash step: a rebuilt tarball is not byte-identical.
+        # step after downloading it over the local tarball, which is what gets hashed: a rebuilt
+        # tarball is not byte-identical.
         prepare_asset_name() {
-          local listing asset_id state published
+          local listing asset_id state
           listing=$(gh api --paginate \
             "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
             --jq ".[] | select(.name == \"$tarball_name\") | \"\(.id) \(.state)\"")
@@ -599,11 +600,8 @@ runs:
           asset_id=${listing%% *}
           state=${listing#* }
           if [[ "$UPDATE_EXISTING" != "true" && "$state" == "uploaded" ]]; then
-            published="$RUNNER_TEMP/published-zig-asset/$tarball_name"
-            mkdir -p "${published%/*}"
             gh api -H "Accept: application/octet-stream" \
-              "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >"$published"
-            echo "tarball-path=$published" >>"$GITHUB_OUTPUT"
+              "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >"$tarball_path"
             echo "Keeping the published asset $tarball_name; set update-existing to 'true' to replace it"
             exit 0
           fi
@@ -714,7 +712,6 @@ runs:
         TARBALL_NAME_MULTI: ${{ steps.package-multi.outputs.tarball-name }}
         TARBALL_NAME_FALLBACK: ${{ steps.package.outputs.tarball-name }}
         DRY_RUN: ${{ inputs.dry-run }}
-        PUBLISHED_PATH: ${{ steps.upload.outputs.tarball-path }}
         USE_ALEF: ${{ inputs.use-alef-package }}
         MULTI_FFI_DIR: ${{ inputs.multi-platform-ffi-dir }}
       run: |
@@ -732,9 +729,6 @@ runs:
         else
           tarball_name="$TARBALL_NAME_FALLBACK"
           tarball_path="$TARBALL_PATH_FALLBACK"
-        fi
-        if [[ -n "$PUBLISHED_PATH" ]]; then
-          tarball_path="$PUBLISHED_PATH"
         fi
 
         # Construct the release-asset tarball URL — what downstream consumers
