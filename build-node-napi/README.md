@@ -15,6 +15,9 @@ Normal project `.cargo/config.toml` target linker defaults are overridden by car
 Explicit linker/compiler environment overrides, linker-selecting Rust flags, and file-based Cargo `--config`
 overrides fail closed in this mode; inline config unrelated to linker selection remains supported.
 
+Set `frozen-lockfile: "true"` to fail the dependency install when `pnpm-lock.yaml` does not match the manifests.
+It defaults to `false` because a frozen install rejects `optionalDependencies` on unpublished platform packages.
+
 Run the action's subprocess contract tests with:
 
 ```bash
