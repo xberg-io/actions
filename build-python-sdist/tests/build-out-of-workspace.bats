@@ -170,12 +170,16 @@ EOF
 }
 
 @test "should_fail_when_the_locked_resolution_fails" {
-	mkdir -p "$ROOT/ws/pkg"
-	printf '[package]\nname = "pkg"\nversion = "1"\n' >"$ROOT/ws/pkg/Cargo.toml"
+	mkdir -p "$ROOT/ws/python" "$ROOT/ws/crates/core"
+	printf '[tool.maturin]\nmanifest-path = "../crates/core/Cargo.toml"\n' >"$ROOT/ws/python/pyproject.toml"
+	printf '[package]\nname = "core"\nversion = "1"\n' >"$ROOT/ws/crates/core/Cargo.toml"
+	printf '[workspace]\nresolver = "2"\n' >"$ROOT/ws/Cargo.toml"
 	printf 'locked-versions\n' >"$ROOT/ws/Cargo.lock"
-	xberg_stub cargo 'exit 41'
+	# Only the first call fails, so a retry that drops the lock would succeed.
+	xberg_stub cargo 'printf "%s\n" "$*" >> "'"$ROOT"'/calls"; [ "$(grep -c "" "'"$ROOT"'/calls")" -gt 1 ] || exit 41'
 	xberg_stub maturin 'touch "'"$ROOT"'/built"'
-	run bash "$SCRIPT" pkg "$ROOT/out" "$ROOT/ws"
+	run bash "$SCRIPT" python "$ROOT/out" "$ROOT/ws"
 	[ "$status" -eq 41 ]
+	[ "$(cat "$ROOT/calls")" = "update --workspace" ]
 	[ ! -e "$ROOT/built" ]
 }
