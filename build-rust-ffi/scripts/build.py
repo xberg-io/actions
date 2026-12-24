@@ -2,6 +2,7 @@
 """Build a Rust FFI library via cargo and emit outputs to GITHUB_OUTPUT."""
 
 import dataclasses
+import json
 import os
 import shlex
 import subprocess
@@ -328,18 +329,36 @@ def _run_cargo_build(
     return log_content
 
 
+def _workspace_target_dir(manifest_path: str) -> str:
+    """Ask cargo for the target directory: a workspace member builds into the workspace root's.
+
+    Raises SystemExit(1) when cargo cannot read the manifest.
+    """
+    result = subprocess.run(
+        ["cargo", "metadata", "--no-deps", "--format-version", "1", "--manifest-path", manifest_path],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if result.returncode != 0:
+        print(f"Error: cargo metadata failed for '{manifest_path}':\n{result.stderr}", file=sys.stderr)
+        raise SystemExit(1)
+    return json.loads(result.stdout)["target_directory"]
+
+
 def _full_target_dir(config: BuildConfig) -> Path:
     """Compute the cargo output directory for the given build configuration.
 
     If CARGO_TARGET_DIR is set, use it as the base. Otherwise, if manifest_path
-    is provided, anchor the target dir at manifest_path.parent / target.
+    is provided, use the target directory cargo reports for that manifest.
     Otherwise, use ./target as the base.
     """
     if config.cargo_target_dir:
         base = config.cargo_target_dir
     elif config.manifest_path:
-        manifest = Path(config.manifest_path)
-        base = str(manifest.parent / "target")
+        base = _workspace_target_dir(config.manifest_path)
     else:
         base = "target"
 
