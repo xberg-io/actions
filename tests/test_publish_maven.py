@@ -245,3 +245,26 @@ def test_main_warns_when_expected_version_is_not_supplied(
     maven_mod.main()
 
     assert "::warning::" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("returncode", [0, 1])
+def test_dry_run_exits_with_the_status_of_mvn_verify(tmp_path: Path, monkeypatch, returncode: int):
+    pom = _write_pom(tmp_path, "  <artifactId>liter-llm</artifactId>\n  <version>1.19.0</version>")
+    commands: list[list[str]] = []
+
+    def fake_run(command, **_kwargs):
+        commands.append(command)
+        return maven_mod.subprocess.CompletedProcess(command, returncode)
+
+    monkeypatch.setattr(maven_mod.subprocess, "run", fake_run)
+    monkeypatch.setenv("INPUT_POM_FILE", pom)
+    monkeypatch.setenv("INPUT_DRY_RUN", "true")
+    monkeypatch.setenv("INPUT_EXPECTED_VERSION", "1.19.0")
+    monkeypatch.setenv("INPUT_EXTRA_ARGS", "-Dgpg.skip=true")
+    monkeypatch.delenv("INPUT_REQUIRED_NOTICE_FILES", raising=False)
+
+    with pytest.raises(SystemExit) as exc_info:
+        maven_mod.main()
+
+    assert exc_info.value.code == returncode
+    assert commands == [["mvn", "-f", pom, "clean", "verify", "-B", "--no-transfer-progress", "-Dgpg.skip=true"]]

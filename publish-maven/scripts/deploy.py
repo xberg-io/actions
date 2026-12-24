@@ -472,8 +472,8 @@ def main() -> None:
 
     if dry_run:
         print(f"[dry-run] mvn clean deploy {' '.join(mvn_args)}")
-        subprocess.run(["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress"], check=False)
-        sys.exit(0)
+        command = ["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress", *extra_args.split()]
+        sys.exit(subprocess.run(command, check=False).returncode)
 
     deploy_and_cleanup(mvn_args, deploy_timeout, expected_version, pom_verified, settings_file)
 
