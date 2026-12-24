@@ -79,7 +79,7 @@ def _list_target_dir(target_dir: Path | None) -> None:
 
 
 def main() -> None:
-    """Verify library existence, print file type, and show exported symbols."""
+    """Verify library existence, print file type, and show exported symbols; exit 1 when it is missing."""
     library_path, target_dir = _resolve_paths()
 
     print("=== Verifying Build Artifacts ===")
@@ -89,8 +89,9 @@ def main() -> None:
         _print_file_type(library_path)
         _print_exported_symbols(library_path)
     else:
-        print("Library artifact not found at expected path")
+        print(f"Error: library artifact not found: {library_path or '(no library path)'}", file=sys.stderr)
         _list_target_dir(target_dir)
+        raise SystemExit(1)
 
     print()
     print("Artifact verification complete")
