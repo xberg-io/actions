@@ -45,7 +45,8 @@ else
   # Only the entry after the marker that names this URL changes, in either field order.
   refreshed=$(awk -v url="$URL" -v hash="$HASH" '
     { lines[NR] = $0 }
-    /<!-- zig-fetch -->/ { in_block = 1 }
+    /<!-- zig-fetch -->/ { in_block = 1; fences = 0 }
+    in_block && /^```/ && ++fences == 2 { in_block = 0 }
     /= \.\{/ { hash_line = 0; matched = 0 }
     in_block && index($0, ".url = \"" url "\",") { matched = 1 }
     in_block && /\.hash = "/ { hash_line = NR }

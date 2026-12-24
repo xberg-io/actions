@@ -440,6 +440,8 @@ def deploy_and_cleanup(
 # ~keep A property can activate a profile that binds a publishing goal to `verify`. Maven uses the last value of a
 # repeated property, so these go after the caller's.
 SKIP_PUBLISHING = ("-DskipPublishing=true", "-Dmaven.deploy.skip=true", "-DskipNexusStagingDeployMojo=true")
+# ~keep Not every plugin honours those properties, so a dry run does not get the credentials either.
+PUBLISHING_CREDENTIALS = ("MAVEN_USERNAME", "MAVEN_PASSWORD")
 
 
 def maven_properties(extra_args: str) -> list[str]:
@@ -452,6 +454,39 @@ def maven_properties(extra_args: str) -> list[str]:
         if argument.startswith("-D") and argument != "-D":
             properties.append(argument)
     return properties
+
+
+def settings_without_server(server_id: str, directory: str) -> list[str]:
+    """Return `-s <copy>` for the user's settings without `server_id`, or nothing when they do not name it."""
+    source = Path.home() / ".m2" / "settings.xml"
+    if not source.is_file():
+        return []
+    root = ET.parse(source).getroot()  # noqa: S314 — the settings belong to the job's own user
+    servers = _find_child(root, "servers")
+    publishing = [
+        server
+        for server in (servers if servers is not None else [])
+        if (name := _find_child(server, "id")) is not None and (name.text or "").strip() == server_id
+    ]
+    if servers is None or not publishing:
+        return []
+    for server in publishing:
+        servers.remove(server)
+    # ~keep Maven rejects prefixed element names, which ElementTree writes for an unregistered namespace.
+    ET.register_namespace("", root.tag.rpartition("}")[0].removeprefix("{"))
+    copy = Path(directory) / "settings.xml"
+    copy.touch(mode=0o600)
+    ET.ElementTree(root).write(copy, encoding="utf-8", xml_declaration=True)
+    return ["-s", str(copy)]
+
+
+def run_dry_run(pom_file: str, extra_args: str, server_id: str) -> int:
+    """Run `mvn verify` without the publishing credentials and return its exit status."""
+    environment = {name: value for name, value in os.environ.items() if name not in PUBLISHING_CREDENTIALS}
+    command = ["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress"]
+    with tempfile.TemporaryDirectory(prefix="maven-dry-run-") as directory:
+        command += [*settings_without_server(server_id, directory), *maven_properties(extra_args), *SKIP_PUBLISHING]
+        return subprocess.run(command, check=False, env=environment).returncode
 
 
 def main() -> None:
@@ -489,9 +524,7 @@ def main() -> None:
 
     if dry_run:
         print(f"[dry-run] mvn clean deploy {' '.join(mvn_args)}")
-        command = ["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress"]
-        command += [*maven_properties(extra_args), *SKIP_PUBLISHING]
-        sys.exit(subprocess.run(command, check=False).returncode)
+        sys.exit(run_dry_run(pom_file, extra_args, server_id))
 
     deploy_and_cleanup(mvn_args, deploy_timeout, expected_version, pom_verified, settings_file)
 

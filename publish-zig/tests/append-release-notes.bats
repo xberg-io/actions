@@ -117,3 +117,11 @@ Add to your `build.zig.zon`:
 	xberg_assert_output "Zig fetch block already present in release notes"
 	xberg_assert_trace_empty
 }
+
+@test "should_not_touch_a_hash_after_the_code_block" {
+	run_script $'<!-- zig-fetch -->\n```\n        .url = "https://example.invalid/demo.tar.gz",\n```\nOlder example:\n```\n        .hash = "1220other",\n```'
+
+	xberg_assert_status 0
+	xberg_assert_output "Zig fetch block already present in release notes"
+	xberg_assert_trace_empty
+}

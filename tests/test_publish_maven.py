@@ -250,10 +250,15 @@ def test_main_warns_when_expected_version_is_not_supplied(
 @pytest.mark.parametrize("returncode", [0, 1])
 def test_dry_run_exits_with_the_status_of_mvn_verify(tmp_path: Path, monkeypatch, returncode: int):
     pom = _write_pom(tmp_path, "  <artifactId>liter-llm</artifactId>\n  <version>1.19.0</version>")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("MAVEN_USERNAME", "user")
+    monkeypatch.setenv("MAVEN_PASSWORD", "token")
     commands: list[list[str]] = []
+    environments: list[dict[str, str]] = []
 
-    def fake_run(command, **_kwargs):
+    def fake_run(command, *, env, **_kwargs):
         commands.append(command)
+        environments.append(env)
         return maven_mod.subprocess.CompletedProcess(command, returncode)
 
     monkeypatch.setattr(maven_mod.subprocess, "run", fake_run)
@@ -276,3 +281,33 @@ def test_dry_run_exits_with_the_status_of_mvn_verify(tmp_path: Path, monkeypatch
             *("-DskipPublishing=true", "-Dmaven.deploy.skip=true", "-DskipNexusStagingDeployMojo=true"),
         ]
     ]
+    assert [name in env for env in environments for name in ("MAVEN_USERNAME", "MAVEN_PASSWORD")] == [False, False]
+
+
+def test_dry_run_settings_leave_out_only_the_publishing_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    source = tmp_path / "home" / ".m2" / "settings.xml"
+    source.parent.mkdir(parents=True)
+    server = "<server><id>{0}</id><username>{0}-user</username><password>{0}-token</password></server>"
+    source.write_text(
+        '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"><servers>'
+        + server.format("ossrh")
+        + server.format("mirror")
+        + "</servers></settings>"
+    )
+
+    arguments = maven_mod.settings_without_server("ossrh", str(tmp_path))
+
+    assert arguments == ["-s", str(tmp_path / "settings.xml")]
+    assert (tmp_path / "settings.xml").read_text() == (
+        "<?xml version='1.0' encoding='utf-8'?>\n"
+        '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"><servers>'
+        + server.format("mirror")
+        + "</servers></settings>"
+    )
+    assert maven_mod.settings_without_server("central", str(tmp_path)) == []
+
+
+def test_dry_run_settings_are_untouched_without_a_settings_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert maven_mod.settings_without_server("ossrh", str(tmp_path)) == []
