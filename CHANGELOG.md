@@ -4,6 +4,16 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.57.0] - 2026-12-25
+
+### Changed
+
+- `reusable-validate.yml`: the `poly-version` default is `auto`, which installs the poly the caller's `mise.toml`
+  pins when that is 0.40.0 or newer, v0.36.1 as before for an older pin, and v0.40.0 without a pin. An explicit
+  version or `""` (latest) behaves as before.
+- `reusable-validate.yml`: `setup-ruby` is no longer needed to lint Ruby on poly 0.39.0 or newer, which runs rbcop
+  in-process. It still serves the `steep` project check.
+
 ## [1.56.0] - 2026-12-25
 
 ### Added

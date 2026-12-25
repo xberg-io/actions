@@ -1,2 +1,6 @@
 baseline = "v1.27.0"
 task_sets = ["governance", "governance-check"]
+
+[overrides."github:Goldziher/poly"]
+version = "0.40.0"
+reason = "reusable-validate installs poly 0.40.0; drop this when the baseline moves to v1.29.0 or later"

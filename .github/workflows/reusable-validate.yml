@@ -89,7 +89,7 @@ on:
         type: string
         default: "packages/go"
       setup-ruby:
-        description: "Install Ruby and the binding's bundle so poly's rubocop and steep project checks can run."
+        description: "Install Ruby and the binding's bundle so poly's steep project check can run."
         required: false
         type: boolean
         default: false
@@ -203,10 +203,12 @@ on:
         type: string
         default: "ubuntu-latest"
       poly-version:
-        description: "poly version to install. Empty installs the latest release."
+        description: >-
+          poly version to install. Empty installs the latest release. The default, auto, installs the version the
+          caller's mise.toml pins when that is 0.40.0 or newer, v0.36.1 for an older pin and v0.40.0 without a pin.
         required: false
         type: string
-        default: "v0.36.1"
+        default: "auto"
       install-system-deps:
         description: >-
           Run this repo's install-system-deps composite action before linting (Linux only, requires
@@ -637,6 +639,26 @@ jobs:
           install-cppcheck: "false"
           install-shellcheck: "false"
 
+      # ~keep poly 0.40.0 fails Ruby on rbcop findings and formats differently, so a caller still pinned to an older
+      # poly keeps the earlier default until it moves its pin.
+      - name: Resolve the default poly version
+        id: poly-default
+        if: ${{ inputs.poly-version == 'auto' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin=$(grep -hE '^[[:space:]]*"github:(Goldziher|polylint)/(poly|polylint)"[[:space:]]*=' \
+            mise.toml .mise.toml 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
+          if [ -z "$pin" ]; then
+            version=v0.40.0
+          elif [ "$(printf '%s\n' 0.40.0 "$pin" | sort -V | head -1)" = "0.40.0" ]; then
+            version="v$pin"
+          else
+            version=v0.36.1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "poly $version (mise pin: ${pin:-none})"
+
       # ~keep poly must be installed before the alef steps below, not after. `alef e2e generate`
       # formats everything it emits through `poly fmt` and treats an absent binary as fatal, not
       # as a reason to skip: html-to-markdown run 32236292956 died here with "formatting failed
@@ -671,7 +693,9 @@ jobs:
       - name: Install poly
         uses: polylint/polylint@v0
         with:
-          version: ${{ inputs.poly-version != '' && inputs.poly-version || steps.poly-latest.outputs.version }}
+          version: >-
+            ${{ inputs.poly-version == 'auto' && steps.poly-default.outputs.version
+            || inputs.poly-version || steps.poly-latest.outputs.version }}
 
       - name: Install alef CLI
         if: ${{ inputs.check-fixture-snippets }}

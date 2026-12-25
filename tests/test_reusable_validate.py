@@ -1,5 +1,7 @@
+import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 _WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "reusable-validate.yml"
@@ -182,3 +184,31 @@ def test_action_pin_lint_fails_when_no_file_was_scanned():
     assert "across ([0-9]+) file" in script
     assert '[ "${scanned:-0}" -gt 0 ]' in script
     assert 'exit "$status"' in script
+
+
+@pytest.mark.parametrize(
+    ("mise_toml", "expected"),
+    [
+        ('[tools]\n"github:Goldziher/poly" = "0.40.0"\n', "v0.40.0"),
+        ('[tools]\n"github:polylint/polylint" = { version = "0.41.2" }\n', "v0.41.2"),
+        ('[tools]\n"github:Goldziher/poly" = "1.0.0"\n', "v1.0.0"),
+        ('[tools]\n"github:Goldziher/poly" = "0.39.0"\n', "v0.36.1"),
+        ('[tools]\n"github:Goldziher/poly" = "0.4.0"\n', "v0.36.1"),
+        ('[tools]\nnode = "26.15.1"\n', "v0.40.0"),
+        (None, "v0.40.0"),
+    ],
+)
+def test_default_poly_version_follows_the_callers_pin_from_0_40(
+    tmp_path: Path, mise_toml: str | None, expected: str
+) -> None:
+    steps = _workflow()["jobs"]["validate"]["steps"]
+    script = next(step["run"] for step in steps if step.get("id") == "poly-default")
+    if mise_toml is not None:
+        (tmp_path / "mise.toml").write_text(mise_toml)
+    output = tmp_path / "output"
+
+    subprocess.run(
+        ["bash", "-c", script], cwd=tmp_path, env={"GITHUB_OUTPUT": str(output), "PATH": "/usr/bin:/bin"}, check=True
+    )
+
+    assert output.read_text() == f"version={expected}\n"
