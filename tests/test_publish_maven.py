@@ -245,3 +245,81 @@ def test_main_warns_when_expected_version_is_not_supplied(
     maven_mod.main()
 
     assert "::warning::" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("returncode", [0, 1])
+def test_dry_run_exits_with_the_status_of_mvn_verify(tmp_path: Path, monkeypatch, returncode: int):
+    pom = _write_pom(tmp_path, "  <artifactId>liter-llm</artifactId>\n  <version>1.19.0</version>")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("MAVEN_USERNAME", "user")
+    monkeypatch.setenv("MAVEN_PASSWORD", "token")
+    commands: list[list[str]] = []
+    environments: list[dict[str, str]] = []
+
+    def fake_run(command, *, env, **_kwargs):
+        commands.append(command)
+        environments.append(env)
+        return maven_mod.subprocess.CompletedProcess(command, returncode)
+
+    monkeypatch.setattr(maven_mod.subprocess, "run", fake_run)
+    monkeypatch.setattr(maven_mod, "local_deployment", lambda _directory: ["-DaltDeploymentRepository=local"])
+    monkeypatch.setenv("INPUT_POM_FILE", pom)
+    monkeypatch.setenv("INPUT_DRY_RUN", "true")
+    monkeypatch.setenv("INPUT_EXPECTED_VERSION", "1.19.0")
+    monkeypatch.setenv(
+        "INPUT_EXTRA_ARGS", "-Dgpg.skip=true deploy -P release -D skipTests=true -Dmaven.deploy.skip=false -D"
+    )
+    monkeypatch.delenv("INPUT_REQUIRED_NOTICE_FILES", raising=False)
+
+    with pytest.raises(SystemExit) as exc_info:
+        maven_mod.main()
+
+    assert exc_info.value.code == returncode
+    assert commands == [
+        [
+            *("mvn", "-f", pom, "clean", "verify", "-B", "--no-transfer-progress"),
+            *("-Dgpg.skip=true", "-DskipTests=true", "-Dmaven.deploy.skip=false"),
+            *("-DskipPublishing=true", "-Dmaven.deploy.skip=true", "-DskipNexusStagingDeployMojo=true"),
+            "-DaltDeploymentRepository=local",
+        ]
+    ]
+    assert [name in env for env in environments for name in ("MAVEN_USERNAME", "MAVEN_PASSWORD")] == [False, False]
+
+
+def test_dry_run_sends_a_forced_deploy_to_a_local_directory(tmp_path: Path):
+    target = f"dry-run::default::{(tmp_path / 'repository').as_uri()}"
+
+    assert maven_mod.local_deployment(str(tmp_path)) == [
+        f"-DaltDeploymentRepository={target}",
+        f"-DaltReleaseDeploymentRepository={target}",
+        f"-DaltSnapshotDeploymentRepository={target}",
+    ]
+
+
+def test_dry_run_settings_leave_out_only_the_publishing_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    source = tmp_path / "home" / ".m2" / "settings.xml"
+    source.parent.mkdir(parents=True)
+    server = "<server><id>{0}</id><username>{0}-user</username><password>{0}-token</password></server>"
+    source.write_text(
+        '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"><servers>'
+        + server.format("ossrh")
+        + server.format("mirror")
+        + "</servers></settings>"
+    )
+
+    arguments = maven_mod.settings_without_server("ossrh", str(tmp_path))
+
+    assert arguments == ["-s", str(tmp_path / "settings.xml")]
+    assert (tmp_path / "settings.xml").read_text() == (
+        "<?xml version='1.0' encoding='utf-8'?>\n"
+        '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"><servers>'
+        + server.format("mirror")
+        + "</servers></settings>"
+    )
+    assert maven_mod.settings_without_server("central", str(tmp_path)) == []
+
+
+def test_dry_run_settings_are_untouched_without_a_settings_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert maven_mod.settings_without_server("ossrh", str(tmp_path)) == []

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Append the Zig fetch block to a GitHub Release's notes, once.
+# Append the Zig fetch block to a GitHub Release's notes once, and keep its hash current.
 #
 # Env: GH_TOKEN, GITHUB_REPOSITORY, RELEASE_ID, TAG, PKG_NAME, URL, HASH
 set -euo pipefail
@@ -18,8 +18,8 @@ fi
 # `gh release edit <tag>` resolve via /releases/tags/<tag>, which
 # 404s on drafts. The Resolve-release-id step ran first and gave us
 # an id that works for both draft and published releases.
-body=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
-  --jq '.body // ""' 2>/dev/null || echo "")
+# ~keep A failed read must stop here: treated as empty, the PATCH below would replace the notes.
+body=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.body // ""')
 # Append a Zig fetch block (idempotent: only append once).
 if ! grep -q "<!-- zig-fetch -->" <<<"$body"; then
   # ~keep printf, not $'...' spliced around the variables: the previous one-liner left the
@@ -41,5 +41,27 @@ if ! grep -q "<!-- zig-fetch -->" <<<"$body"; then
     -f body="$new_body" >/dev/null
   echo "Release notes updated with Zig fetch block"
 else
-  echo "Zig fetch block already present in release notes"
+  # ~keep The block must name the hash of the asset published now, or `zig fetch` rejects it.
+  # Only the entry after the marker that names this URL changes, in either field order.
+  refreshed=$(awk -v url="$URL" -v hash="$HASH" '
+    { lines[NR] = $0 }
+    /<!-- zig-fetch -->/ { in_block = 1; fences = 0 }
+    in_block && /^```/ && ++fences == 2 { in_block = 0 }
+    /= \.\{/ { hash_line = 0; matched = 0 }
+    in_block && index($0, ".url = \"" url "\",") { matched = 1 }
+    in_block && /\.hash = "/ { hash_line = NR }
+    matched && hash_line {
+      sub(/\.hash = "[^"]*"/, ".hash = \"" hash "\"", lines[hash_line])
+      in_block = 0; matched = 0
+    }
+    /^[[:space:]]*\}/ { hash_line = 0; matched = 0 }
+    END { for (i = 1; i <= NR; i++) print lines[i] }' <<<"$body")
+  if [[ "$refreshed" != "$body" ]]; then
+    gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+      -f tag_name="$TAG" \
+      -f body="$refreshed" >/dev/null
+    echo "Zig hash updated in release notes"
+  else
+    echo "Zig fetch block already present in release notes"
+  fi
 fi

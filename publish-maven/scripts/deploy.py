@@ -437,6 +437,68 @@ def deploy_and_cleanup(
             Path(settings_file).unlink(missing_ok=True)
 
 
+# ~keep A property can activate a profile that binds a publishing goal to `verify`. Maven uses the last value of a
+# repeated property, so these go after the caller's.
+SKIP_PUBLISHING = ("-DskipPublishing=true", "-Dmaven.deploy.skip=true", "-DskipNexusStagingDeployMojo=true")
+# ~keep Not every plugin honours those properties, so a dry run does not get the credentials either.
+PUBLISHING_CREDENTIALS = ("MAVEN_USERNAME", "MAVEN_PASSWORD")
+
+
+def local_deployment(directory: str) -> list[str]:
+    """Return the properties that send a deploy goal to `directory`, for a POM that hard-codes its skip to false."""
+    # ~keep The deploy plugin prefers the release and snapshot properties, so a caller's value would win otherwise.
+    # Its 2.x form is id::layout::url, which 3.x reads too.
+    target = f"dry-run::default::{(Path(directory) / 'repository').as_uri()}"
+    names = ("altDeploymentRepository", "altReleaseDeploymentRepository", "altSnapshotDeploymentRepository")
+    return [f"-D{name}={target}" for name in names]
+
+
+def maven_properties(extra_args: str) -> list[str]:
+    """Return the `-Dname=value` and `-D name=value` properties of `extra_args`, without goals or profiles."""
+    properties = []
+    arguments = iter(extra_args.split())
+    for argument in arguments:
+        if argument == "-D":
+            argument += next(arguments, "")
+        if argument.startswith("-D") and argument != "-D":
+            properties.append(argument)
+    return properties
+
+
+def settings_without_server(server_id: str, directory: str) -> list[str]:
+    """Return `-s <copy>` for the user's settings without `server_id`, or nothing when they do not name it."""
+    source = Path.home() / ".m2" / "settings.xml"
+    if not source.is_file():
+        return []
+    root = ET.parse(source).getroot()  # noqa: S314 — the settings belong to the job's own user
+    servers = _find_child(root, "servers")
+    publishing = [
+        server
+        for server in (servers if servers is not None else [])
+        if (name := _find_child(server, "id")) is not None and (name.text or "").strip() == server_id
+    ]
+    if servers is None or not publishing:
+        return []
+    for server in publishing:
+        servers.remove(server)
+    # ~keep Maven rejects prefixed element names, which ElementTree writes for an unregistered namespace.
+    ET.register_namespace("", root.tag.rpartition("}")[0].removeprefix("{"))
+    copy = Path(directory) / "settings.xml"
+    copy.touch(mode=0o600)
+    ET.ElementTree(root).write(copy, encoding="utf-8", xml_declaration=True)
+    return ["-s", str(copy)]
+
+
+def run_dry_run(pom_file: str, extra_args: str, server_id: str) -> int:
+    """Run `mvn verify` without the publishing credentials and return its exit status."""
+    environment = {name: value for name, value in os.environ.items() if name not in PUBLISHING_CREDENTIALS}
+    command = ["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress"]
+    with tempfile.TemporaryDirectory(prefix="maven-dry-run-") as directory:
+        command += [*settings_without_server(server_id, directory), *maven_properties(extra_args)]
+        command += [*SKIP_PUBLISHING, *local_deployment(directory)]
+        return subprocess.run(command, check=False, env=environment).returncode
+
+
 def main() -> None:
     pom_file = os.environ.get("INPUT_POM_FILE", "")
     maven_profile = os.environ.get("INPUT_MAVEN_PROFILE", "publish")
@@ -472,8 +534,7 @@ def main() -> None:
 
     if dry_run:
         print(f"[dry-run] mvn clean deploy {' '.join(mvn_args)}")
-        subprocess.run(["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress"], check=False)
-        sys.exit(0)
+        sys.exit(run_dry_run(pom_file, extra_args, server_id))
 
     deploy_and_cleanup(mvn_args, deploy_timeout, expected_version, pom_verified, settings_file)
 

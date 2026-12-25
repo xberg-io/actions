@@ -4,6 +4,28 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `build-node-napi` has a `frozen-lockfile` input. The default `false` keeps the current behavior.
+
+### Changed
+
+- `publish-zig` keeps a release asset that is already uploaded unless `update-existing` is `true`, and reports the
+  hashes of the kept asset. It replaced the asset on every rerun before.
+- `build-python-wheels` installs cibuildwheel and its default before-build tools from hash-locked requirement files.
+  A caller that sets `cibw-before-build-*` keeps its own command.
+
+### Fixed
+
+- `publish-zig` updates the hash in the release notes when the asset at the same URL is replaced, and fails instead of
+  overwriting the notes when the release cannot be read.
+- `build-python-sdist` keeps the workspace's locked dependency versions, and fails when they cannot be resolved.
+- `publish-maven` fails a dry run when `mvn verify` fails, and passes the `-D` properties of `extra-args` to it. The
+  dry run gets neither the Maven Central credentials nor the settings entry of `server-id`,
+  and a deploy goal bound to `verify` writes to a temporary directory.
+- `build-rust-ffi` fails when the built library is missing, and finds it in the workspace target directory when
+  `manifest-path` names a workspace member.
+
 ## [1.55.0] - 2026-12-23
 
 ### Changed

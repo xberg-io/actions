@@ -40,7 +40,9 @@ inputs:
     required: false
     default: "false"
   update-existing:
-    description: "Pass --clobber to gh release upload (overwrite existing asset)"
+    description: >-
+      Replace a release asset of the same name. When false, a completely uploaded asset is kept, and the
+      outputs and release notes describe its bytes rather than the freshly built tarball's.
     required: false
     default: "false"
   dry-run:
@@ -554,6 +556,7 @@ runs:
         echo "release-id=$release_id" >> "$GITHUB_OUTPUT"
 
     - name: Upload release asset
+      id: upload
       if: inputs.dry-run != 'true'
       shell: bash
       env:
@@ -583,19 +586,35 @@ runs:
           tarball_name="$TARBALL_NAME_FALLBACK"
         fi
 
-        # Clobber: delete any existing asset with the same name before uploading.
-        # The previous `gh release upload --clobber` flag won't help here because
-        # we upload via the raw /releases/{id}/assets endpoint, which 422s with
-        # "already_exists" on name collisions. Without this, `gh run rerun
-        # --failed` aborts when a prior attempt already uploaded the asset.
-        existing_id=$(gh api --paginate \
-          "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
-          --jq ".[] | select(.name == \"$tarball_name\") | .id" \
-          | head -1 || true)
-        if [[ -n "$existing_id" ]]; then
-          echo "Deleting existing asset id=$existing_id ($tarball_name) to allow re-upload"
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$existing_id"
+        # ~keep The raw /releases/{id}/assets endpoint answers 422 "already_exists" on a name
+        # collision, so an existing asset is either kept or deleted here. Keeping it exits the
+        # step after downloading it over the local tarball, which is what gets hashed: a rebuilt
+        # tarball is not byte-identical.
+        prepare_asset_name() {
+          local listing asset_id state
+          listing=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
+            --jq ".[] | select(.name == \"$tarball_name\") | \"\(.id) \(.state)\"")
+          [[ -n "$listing" ]] || return 0
+          listing=${listing%%$'\n'*}
+          asset_id=${listing%% *}
+          state=${listing#* }
+          if [[ "$UPDATE_EXISTING" != "true" && "$state" == "uploaded" ]]; then
+            gh api -H "Accept: application/octet-stream" \
+              "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >"$tarball_path"
+            echo "Keeping the published asset $tarball_name; set update-existing to 'true' to replace it"
+            exit 0
+          fi
+          echo "Deleting existing asset id=$asset_id ($tarball_name) to allow re-upload"
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id"
+        }
+
+        clobber_flag=()
+        if [[ "$UPDATE_EXISTING" == "true" ]]; then
+          clobber_flag=(--clobber)
         fi
+
+        prepare_asset_name
 
         echo "Uploading release asset: $tarball_name (release_id=$RELEASE_ID)"
         # Prefer `gh release upload`: it is the same battle-tested path used by
@@ -616,24 +635,13 @@ runs:
         # tag-based `gh` upload genuinely can't resolve the release (i.e. the
         # release is still a draft), so draft-time callers keep working.
         if gh release upload "$TAG" "$tarball_path#$tarball_name" \
-          --repo "$GITHUB_REPOSITORY" --clobber; then
+          --repo "$GITHUB_REPOSITORY" ${clobber_flag[@]+"${clobber_flag[@]}"}; then
           echo "Asset uploaded successfully via gh release upload"
         else
           echo "::warning::gh release upload failed (release may still be a draft); falling back to raw-ID upload" >&2
 
-          # Clobber: delete any existing asset with the same name before uploading.
-          # The `gh release upload --clobber` flag above only helps when `gh` can
-          # resolve the release; the raw /releases/{id}/assets endpoint 422s with
-          # "already_exists" on name collisions, so re-deleting here keeps a
-          # `gh run rerun --failed` idempotent.
-          existing_id=$(gh api --paginate \
-            "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
-            --jq ".[] | select(.name == \"$tarball_name\") | .id" \
-            | head -1 || true)
-          if [[ -n "$existing_id" ]]; then
-            echo "Deleting existing asset id=$existing_id ($tarball_name) to allow re-upload"
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$existing_id"
-          fi
+          # The failed attempt may have left a partial asset, or a complete one.
+          prepare_asset_name
 
           # Upload via the raw /uploads endpoint — works for drafts.
           #

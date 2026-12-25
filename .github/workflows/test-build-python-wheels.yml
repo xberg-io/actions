@@ -99,7 +99,7 @@ jobs:
           build-libheif: ${{ runner.os == 'Linux' && 'true' || 'false' }}
           cibw-before-build-linux: >-
             python {project}/tests/native/verify_heif_runtime.py --library /usr/local/lib/libheif.so.1 --version 1.23.7 --require-codec-prefix /usr/local/lib &&
-            pip install maturin uv && source ~/.cargo/env
+            pip install --require-hashes -r "{project}/.cibw-build-requirements.txt" && source ~/.cargo/env
 
       - name: Verify wheel produced
         shell: bash

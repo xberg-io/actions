@@ -1,5 +1,7 @@
 import importlib.util
+import json
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -350,6 +352,43 @@ def test_full_target_dir_with_target():
     )
     result = build_mod._full_target_dir(config)
     assert result == Path("target/aarch64-unknown-linux-gnu/release")
+
+
+def test_full_target_dir_uses_the_workspace_target_of_a_member_manifest(tmp_path, monkeypatch):
+    manifest = tmp_path / "bindings" / "ffi" / "Cargo.toml"
+    calls = []
+
+    def fake_run(cmd, **_kwargs):
+        calls.append(cmd)
+        stdout = json.dumps({"target_directory": str(tmp_path / "target")})
+        return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(build_mod.subprocess, "run", fake_run)
+    monkeypatch.setenv("CRATE_NAME", "mylib")
+    monkeypatch.setenv("MANIFEST_PATH", str(manifest))
+    monkeypatch.setenv("TARGET", "aarch64-unknown-linux-gnu")
+    monkeypatch.delenv("BUILD_PROFILE", raising=False)
+    monkeypatch.delenv("CARGO_TARGET_DIR", raising=False)
+
+    result = build_mod._full_target_dir(build_mod.BuildConfig.from_env())
+
+    assert result == tmp_path / "target" / "aarch64-unknown-linux-gnu" / "release"
+    assert calls == [["cargo", "metadata", "--no-deps", "--format-version", "1", "--manifest-path", str(manifest)]]
+
+
+def test_full_target_dir_fails_when_cargo_cannot_read_the_manifest(monkeypatch, capsys):
+    def fake_run(cmd, **_kwargs):
+        return subprocess.CompletedProcess(cmd, 101, stdout="", stderr="bad manifest")
+
+    monkeypatch.setattr(build_mod.subprocess, "run", fake_run)
+    monkeypatch.setenv("MANIFEST_PATH", "missing/Cargo.toml")
+    monkeypatch.delenv("CARGO_TARGET_DIR", raising=False)
+
+    with pytest.raises(SystemExit) as excinfo:
+        build_mod._full_target_dir(build_mod.BuildConfig.from_env())
+
+    assert excinfo.value.code == 1
+    assert capsys.readouterr().err == "Error: cargo metadata failed for 'missing/Cargo.toml':\nbad manifest\n"
 
 
 def test_full_target_dir_custom_dir():

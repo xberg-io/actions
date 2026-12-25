@@ -81,3 +81,47 @@ Add to your `build.zig.zon`:
 	xberg_assert_status 0
 	[ "$(grep -Fc '.@"crawlberg-zig" = .{' "$XBERG_TRACE")" = 1 ]
 }
+
+@test "should_replace_the_stale_hash_when_the_block_names_the_same_url" {
+	run_script $'<!-- zig-fetch -->\n        .url = "https://example.invalid/demo.tar.gz",\n        .hash = "1220old",'
+
+	xberg_assert_status 0
+	xberg_assert_output "Zig hash updated in release notes"
+	xberg_assert_trace api -X PATCH repos/example/project/releases/4242 -f tag_name=v1.2.3 \
+		-f $'body=<!-- zig-fetch -->\n        .url = "https://example.invalid/demo.tar.gz",\n        .hash = "1220abc",'
+}
+
+@test "should_fail_without_patching_when_the_release_cannot_be_read" {
+	xberg_stub gh \
+		'if [ "$1" = api ] && [ "$2" = -X ]; then printf "%s\n" "$@" >>"$XBERG_TRACE"; exit 0; fi' \
+		'echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1'
+	run_script "ignored"
+
+	xberg_assert_status 1
+	xberg_assert_output "gh: Bad Gateway (HTTP 502)"
+	xberg_assert_trace_empty
+}
+
+@test "should_replace_only_the_hash_of_the_matching_entry_when_it_precedes_the_url" {
+	run_script $'<!-- zig-fetch -->\n    .@"demo" = .{\n        .hash = "1220old",\n        .url = "https://example.invalid/demo.tar.gz",\n    },\n    .@"other" = .{\n        .url = "https://example.invalid/other.tar.gz",\n        .hash = "1220other",\n    },'
+
+	xberg_assert_status 0
+	xberg_assert_trace api -X PATCH repos/example/project/releases/4242 -f tag_name=v1.2.3 \
+		-f $'body=<!-- zig-fetch -->\n    .@"demo" = .{\n        .hash = "1220abc",\n        .url = "https://example.invalid/demo.tar.gz",\n    },\n    .@"other" = .{\n        .url = "https://example.invalid/other.tar.gz",\n        .hash = "1220other",\n    },'
+}
+
+@test "should_not_touch_other_entries_when_the_url_appears_without_a_hash" {
+	run_script $'See .url = "https://example.invalid/demo.tar.gz",\n<!-- zig-fetch -->\n    .@"demo" = .{\n        .url = "https://example.invalid/demo.tar.gz",\n    },\n    .@"other" = .{\n        .hash = "1220other",\n    },'
+
+	xberg_assert_status 0
+	xberg_assert_output "Zig fetch block already present in release notes"
+	xberg_assert_trace_empty
+}
+
+@test "should_not_touch_a_hash_after_the_code_block" {
+	run_script $'<!-- zig-fetch -->\n```\n        .url = "https://example.invalid/demo.tar.gz",\n```\nOlder example:\n```\n        .hash = "1220other",\n```'
+
+	xberg_assert_status 0
+	xberg_assert_output "Zig fetch block already present in release notes"
+	xberg_assert_trace_empty
+}

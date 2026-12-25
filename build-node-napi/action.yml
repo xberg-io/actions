@@ -62,6 +62,12 @@ inputs:
     description: Run `pnpm install --filter ./<crate-dir>...` before building. Set to `false` if the caller has already done it.
     required: false
     default: "true"
+  frozen-lockfile:
+    description: >-
+      Fail the `install-deps` install when pnpm-lock.yaml does not match the manifests. Leave `false` when a
+      manifest lists optionalDependencies on unpublished versions, which the lockfile cannot record.
+    required: false
+    default: "false"
   pack-tarball:
     description: Legacy mode — npm-pack the crate-dir and expose the .tgz path via the `tarball` output.
     required: false
@@ -91,14 +97,21 @@ runs:
       shell: bash
       env:
         CRATE_DIR: ${{ inputs.crate-dir }}
+        FROZEN_LOCKFILE: ${{ inputs.frozen-lockfile }}
       run: |
         set -euo pipefail
-        # --no-frozen-lockfile: pnpm defaults frozen-lockfile=true in CI, but the
-        # napi platform packages live in optionalDependencies pinned to the
-        # unpublished release version and can never be recorded in pnpm-lock.yaml,
-        # so a frozen install fails with ERR_PNPM_OUTDATED_LOCKFILE. The lockfile
-        # is left unchanged (only the unrecordable optional deps differ).
-        pnpm install --no-frozen-lockfile --filter "./${CRATE_DIR}..."
+        # ~keep The default is unfrozen: napi platform packages live in optionalDependencies pinned
+        # to the unpublished release version, which pnpm-lock.yaml can never record, so a frozen
+        # install fails with ERR_PNPM_OUTDATED_LOCKFILE there.
+        case "$FROZEN_LOCKFILE" in
+          true) lockfile_flag=--frozen-lockfile ;;
+          false) lockfile_flag=--no-frozen-lockfile ;;
+          *)
+            echo "::error::frozen-lockfile must be 'true' or 'false', got: $FROZEN_LOCKFILE" >&2
+            exit 1
+            ;;
+        esac
+        pnpm install "$lockfile_flag" --filter "./${CRATE_DIR}..."
 
     - name: Build NAPI-RS bindings (default / legacy)
       if: inputs.target == ''
