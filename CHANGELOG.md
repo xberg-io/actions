@@ -4,6 +4,8 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.56.0] - 2026-12-25
+
 ### Added
 
 - `build-node-napi` has a `frozen-lockfile` input. The default `false` keeps the current behavior.
