@@ -287,7 +287,7 @@ def test_dry_run_exits_with_the_status_of_mvn_verify(tmp_path: Path, monkeypatch
 
 
 def test_dry_run_sends_a_forced_deploy_to_a_local_directory(tmp_path: Path):
-    target = f"dry-run::default::file://{tmp_path}/repository"
+    target = f"dry-run::default::{(tmp_path / 'repository').as_uri()}"
 
     assert maven_mod.local_deployment(str(tmp_path)) == [
         f"-DaltDeploymentRepository={target}",
