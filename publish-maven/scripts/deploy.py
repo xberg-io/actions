@@ -444,6 +444,15 @@ SKIP_PUBLISHING = ("-DskipPublishing=true", "-Dmaven.deploy.skip=true", "-DskipN
 PUBLISHING_CREDENTIALS = ("MAVEN_USERNAME", "MAVEN_PASSWORD")
 
 
+def local_deployment(directory: str) -> list[str]:
+    """Return the properties that send a deploy goal to `directory`, for a POM that hard-codes its skip to false."""
+    # ~keep The deploy plugin prefers the release and snapshot properties, so a caller's value would win otherwise.
+    # Its 2.x form is id::layout::url, which 3.x reads too.
+    target = f"dry-run::default::{(Path(directory) / 'repository').as_uri()}"
+    names = ("altDeploymentRepository", "altReleaseDeploymentRepository", "altSnapshotDeploymentRepository")
+    return [f"-D{name}={target}" for name in names]
+
+
 def maven_properties(extra_args: str) -> list[str]:
     """Return the `-Dname=value` and `-D name=value` properties of `extra_args`, without goals or profiles."""
     properties = []
@@ -485,7 +494,8 @@ def run_dry_run(pom_file: str, extra_args: str, server_id: str) -> int:
     environment = {name: value for name, value in os.environ.items() if name not in PUBLISHING_CREDENTIALS}
     command = ["mvn", "-f", pom_file, "clean", "verify", "-B", "--no-transfer-progress"]
     with tempfile.TemporaryDirectory(prefix="maven-dry-run-") as directory:
-        command += [*settings_without_server(server_id, directory), *maven_properties(extra_args), *SKIP_PUBLISHING]
+        command += [*settings_without_server(server_id, directory), *maven_properties(extra_args)]
+        command += [*SKIP_PUBLISHING, *local_deployment(directory)]
         return subprocess.run(command, check=False, env=environment).returncode
 
 

@@ -262,6 +262,7 @@ def test_dry_run_exits_with_the_status_of_mvn_verify(tmp_path: Path, monkeypatch
         return maven_mod.subprocess.CompletedProcess(command, returncode)
 
     monkeypatch.setattr(maven_mod.subprocess, "run", fake_run)
+    monkeypatch.setattr(maven_mod, "local_deployment", lambda _directory: ["-DaltDeploymentRepository=local"])
     monkeypatch.setenv("INPUT_POM_FILE", pom)
     monkeypatch.setenv("INPUT_DRY_RUN", "true")
     monkeypatch.setenv("INPUT_EXPECTED_VERSION", "1.19.0")
@@ -279,9 +280,20 @@ def test_dry_run_exits_with_the_status_of_mvn_verify(tmp_path: Path, monkeypatch
             *("mvn", "-f", pom, "clean", "verify", "-B", "--no-transfer-progress"),
             *("-Dgpg.skip=true", "-DskipTests=true", "-Dmaven.deploy.skip=false"),
             *("-DskipPublishing=true", "-Dmaven.deploy.skip=true", "-DskipNexusStagingDeployMojo=true"),
+            "-DaltDeploymentRepository=local",
         ]
     ]
     assert [name in env for env in environments for name in ("MAVEN_USERNAME", "MAVEN_PASSWORD")] == [False, False]
+
+
+def test_dry_run_sends_a_forced_deploy_to_a_local_directory(tmp_path: Path):
+    target = f"dry-run::default::file://{tmp_path}/repository"
+
+    assert maven_mod.local_deployment(str(tmp_path)) == [
+        f"-DaltDeploymentRepository={target}",
+        f"-DaltReleaseDeploymentRepository={target}",
+        f"-DaltSnapshotDeploymentRepository={target}",
+    ]
 
 
 def test_dry_run_settings_leave_out_only_the_publishing_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

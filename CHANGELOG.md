@@ -21,7 +21,8 @@ All notable changes to xberg-io/actions are documented in this file.
   overwriting the notes when the release cannot be read.
 - `build-python-sdist` keeps the workspace's locked dependency versions, and fails when they cannot be resolved.
 - `publish-maven` fails a dry run when `mvn verify` fails, and passes the `-D` properties of `extra-args` to it. The
-  dry run gets neither the Maven Central credentials nor the settings entry of `server-id`.
+  dry run gets neither the Maven Central credentials nor the settings entry of `server-id`,
+  and a deploy goal bound to `verify` writes to a temporary directory.
 - `build-rust-ffi` fails when the built library is missing, and finds it in the workspace target directory when
   `manifest-path` names a workspace member.
 
