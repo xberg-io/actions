@@ -6,6 +6,7 @@ INPUT="${1:-}"
 OUTPUT_DIR="${2:-.}"
 WORKSPACE_ROOT="${3:-.}"
 SOURCE_DEPENDENCIES="${4-registry}"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 case "$SOURCE_DEPENDENCIES" in
 registry | workspace-closure) ;;
@@ -62,11 +63,15 @@ mkdir -p "$OUTPUT_DIR"
 
 # ~keep `cargo generate-lockfile` resolves from scratch and would discard the workspace's locked
 # versions. `cargo update --workspace` keeps them and only reconciles what the isolated tree changed.
+# A registry version it still moves would ship a dependency the workspace never tested, so fail.
 resolve_lockfile() {
   if [ -f Cargo.lock ]; then
     cargo update --workspace
   else
     cargo generate-lockfile
+  fi
+  if [ -f "$WORKSPACE_ROOT/Cargo.lock" ]; then
+    python3 "$SCRIPT_DIR/check-lock-versions.py" "$WORKSPACE_ROOT/Cargo.lock" Cargo.lock
   fi
 }
 
