@@ -4,6 +4,11 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `build-python-sdist`: the build fails, naming each package, when the `Cargo.lock` of the sdist pins a registry
+  version that the workspace `Cargo.lock` does not. Before, an sdist could ship versions the workspace never tested.
+
 ## [1.57.0] - 2026-12-25
 
 ### Changed
