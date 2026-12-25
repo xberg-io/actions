@@ -49,6 +49,32 @@ setup() {
 	[ "$(cat "$ROOT/maturin.args")" = "sdist --out $ROOT/out" ]
 }
 
+# Each argument after the path is "<name> <version> [registry]"; without the third word the
+# entry has no source, as a path or workspace member does.
+lock_fixture() {
+	local path="$1" name version origin
+	shift
+	printf 'version = 4\n' >"$path"
+	for entry in "$@"; do
+		read -r name version origin <<<"$entry"
+		printf '\n[[package]]\nname = "%s"\nversion = "%s"\n' "$name" "$version" >>"$path"
+		[ -z "$origin" ] || printf 'source = "registry+https://github.com/rust-lang/crates.io-index"\n' >>"$path"
+	done
+}
+
+split_fixture() {
+	mkdir -p "$ROOT/ws/python" "$ROOT/ws/crates/core"
+	printf '[tool.maturin]\nmanifest-path = "../crates/core/Cargo.toml"\n' >"$ROOT/ws/python/pyproject.toml"
+	printf '[package]\nname = "core"\nversion = "1"\n' >"$ROOT/ws/crates/core/Cargo.toml"
+	printf '[workspace]\nresolver = "2"\n' >"$ROOT/ws/Cargo.toml"
+}
+
+# The stubbed resolution replaces the seeded lock with `$ROOT/resolved.lock`.
+resolving_stubs() {
+	xberg_stub cargo 'cp "'"$ROOT"'/resolved.lock" Cargo.lock'
+	xberg_stub maturin 'touch "'"$ROOT"'/built"'
+}
+
 closure_fixture() {
 	mkdir -p "$ROOT/ws/packages/python" "$ROOT/ws/crates/binding/src"
 	printf '[workspace]\nmembers=["crates/binding"]\n' >"$ROOT/ws/Cargo.toml"
@@ -148,25 +174,25 @@ EOF
 	printf '[tool.maturin]\nmanifest-path = "../crates/core/Cargo.toml"\n' >"$ROOT/ws/python/pyproject.toml"
 	printf '[package]\nname = "core"\nversion = "1"\n' >"$ROOT/ws/crates/core/Cargo.toml"
 	printf '[workspace]\nresolver = "2"\n' >"$ROOT/ws/Cargo.toml"
-	printf 'locked-versions\n' >"$ROOT/ws/Cargo.lock"
+	lock_fixture "$ROOT/ws/Cargo.lock" "core 1"
 	xberg_stub cargo 'printf "%s\n" "$*" >> "'"$ROOT"'/calls"'
 	xberg_stub maturin 'cp ../Cargo.lock "'"$ROOT"'/shipped.lock"'
 	run bash "$SCRIPT" python "$ROOT/out" "$ROOT/ws"
 	[ "$status" -eq 0 ]
 	[ "$(cat "$ROOT/calls")" = "update --workspace" ]
-	[ "$(cat "$ROOT/shipped.lock")" = "locked-versions" ]
+	cmp "$ROOT/ws/Cargo.lock" "$ROOT/shipped.lock"
 }
 
 @test "should_keep_workspace_lock_for_a_normal_package" {
 	mkdir -p "$ROOT/ws/pkg"
 	printf '[package]\nname = "pkg"\nversion = "1"\n' >"$ROOT/ws/pkg/Cargo.toml"
-	printf 'locked-versions\n' >"$ROOT/ws/Cargo.lock"
+	lock_fixture "$ROOT/ws/Cargo.lock" "core 1"
 	xberg_stub cargo 'printf "%s\n" "$*" >> "'"$ROOT"'/calls"'
 	xberg_stub maturin 'cp Cargo.lock "'"$ROOT"'/shipped.lock"'
 	run bash "$SCRIPT" pkg "$ROOT/out" "$ROOT/ws"
 	[ "$status" -eq 0 ]
 	[ "$(cat "$ROOT/calls")" = "update --workspace" ]
-	[ "$(cat "$ROOT/shipped.lock")" = "locked-versions" ]
+	cmp "$ROOT/ws/Cargo.lock" "$ROOT/shipped.lock"
 }
 
 @test "should_fail_when_the_locked_resolution_fails" {
@@ -174,12 +200,80 @@ EOF
 	printf '[tool.maturin]\nmanifest-path = "../crates/core/Cargo.toml"\n' >"$ROOT/ws/python/pyproject.toml"
 	printf '[package]\nname = "core"\nversion = "1"\n' >"$ROOT/ws/crates/core/Cargo.toml"
 	printf '[workspace]\nresolver = "2"\n' >"$ROOT/ws/Cargo.toml"
-	printf 'locked-versions\n' >"$ROOT/ws/Cargo.lock"
+	lock_fixture "$ROOT/ws/Cargo.lock" "core 1"
 	# Only the first call fails, so a retry that drops the lock would succeed.
 	xberg_stub cargo 'printf "%s\n" "$*" >> "'"$ROOT"'/calls"; [ "$(grep -c "" "'"$ROOT"'/calls")" -gt 1 ] || exit 41'
 	xberg_stub maturin 'touch "'"$ROOT"'/built"'
 	run bash "$SCRIPT" python "$ROOT/out" "$ROOT/ws"
 	[ "$status" -eq 41 ]
 	[ "$(cat "$ROOT/calls")" = "update --workspace" ]
+	[ ! -e "$ROOT/built" ]
+}
+
+@test "should_fail_when_a_registry_version_differs_from_the_workspace_lock" {
+	split_fixture
+	lock_fixture "$ROOT/ws/Cargo.lock" "serde 1.0.1 registry" "tokio 1.2.0 registry"
+	lock_fixture "$ROOT/resolved.lock" "serde 1.0.2 registry" "tokio 1.3.0 registry"
+	resolving_stubs
+	run bash "$SCRIPT" python "$ROOT/out" "$ROOT/ws"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Error: the sdist Cargo.lock differs from $ROOT/ws/Cargo.lock:"$'\n'"  serde: sdist locks 1.0.2, workspace locks 1.0.1"$'\n'"  tokio: sdist locks 1.3.0, workspace locks 1.2.0"* ]]
+	[ ! -e "$ROOT/built" ]
+}
+
+@test "should_fail_for_a_normal_package_whose_registry_version_differs" {
+	mkdir -p "$ROOT/ws/pkg"
+	printf '[package]\nname = "pkg"\nversion = "1"\n' >"$ROOT/ws/pkg/Cargo.toml"
+	lock_fixture "$ROOT/ws/Cargo.lock" "serde 1.0.1 registry"
+	lock_fixture "$ROOT/resolved.lock" "serde 1.0.2 registry"
+	resolving_stubs
+	run bash "$SCRIPT" pkg "$ROOT/out" "$ROOT/ws"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"  serde: sdist locks 1.0.2, workspace locks 1.0.1"* ]]
+	[ ! -e "$ROOT/built" ]
+}
+
+@test "should_fail_when_the_workspace_lock_does_not_lock_a_registry_package" {
+	split_fixture
+	lock_fixture "$ROOT/ws/Cargo.lock" "serde 1.0.1 registry"
+	lock_fixture "$ROOT/resolved.lock" "serde 1.0.1 registry" "stray 0.1.0 registry"
+	resolving_stubs
+	run bash "$SCRIPT" python "$ROOT/out" "$ROOT/ws"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"  stray: sdist locks 0.1.0, workspace locks no version"* ]]
+	[ ! -e "$ROOT/built" ]
+}
+
+@test "should_fail_when_a_member_from_the_registry_has_another_version" {
+	split_fixture
+	lock_fixture "$ROOT/ws/Cargo.lock" "engine 2.0.0"
+	lock_fixture "$ROOT/resolved.lock" "engine 2.0.1 registry"
+	resolving_stubs
+	run bash "$SCRIPT" python "$ROOT/out" "$ROOT/ws"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"  engine: sdist locks 2.0.1, workspace locks 2.0.0"* ]]
+}
+
+@test "should_allow_path_members_and_packages_the_sdist_does_not_need" {
+	split_fixture
+	lock_fixture "$ROOT/ws/Cargo.lock" "core 1" "engine 2.0.0" "syn 1.0.0 registry" "syn 2.0.0 registry" \
+		"tools-only 3.0.0 registry"
+	printf '\n[[patch.unused]]\nname = "syn"\nversion = "9.0.0"\n' >>"$ROOT/ws/Cargo.lock"
+	lock_fixture "$ROOT/resolved.lock" "core 9" "engine 2.0.0 registry" "syn 2.0.0 registry"
+	resolving_stubs
+	run bash "$SCRIPT" python "$ROOT/out" "$ROOT/ws"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Checked 2 registry packages of the sdist Cargo.lock against $ROOT/ws/Cargo.lock"* ]]
+	[ -e "$ROOT/built" ]
+}
+
+@test "should_fail_when_the_resolved_lock_lists_no_packages" {
+	split_fixture
+	lock_fixture "$ROOT/ws/Cargo.lock" "serde 1.0.1 registry"
+	printf 'version = 4\n' >"$ROOT/resolved.lock"
+	resolving_stubs
+	run bash "$SCRIPT" python "$ROOT/out" "$ROOT/ws"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Error: no [[package]] entries in Cargo.lock"* ]]
 	[ ! -e "$ROOT/built" ]
 }
