@@ -6,6 +6,7 @@ The split-layout isolation is exercised for real against stub `cargo`/`maturin`
 binaries: it has to produce a self-consistent tree, and a missing readme there
 fails maturin's metadata parse outright."""
 
+import importlib.util
 import os
 import subprocess
 from pathlib import Path
@@ -196,3 +197,14 @@ def test_build_step_passes_the_explicit_source_mode_to_the_actual_helper():
     assert "INPUT_SOURCE_DEPENDENCIES" in build["env"]
     assert build["env"]["INPUT_SOURCE_DEPENDENCIES"] == "${{ inputs.source-dependencies }}"
     assert '"$input_path" "$out" "$GITHUB_WORKSPACE" "$INPUT_SOURCE_DEPENDENCIES"' in build["run"]
+
+
+def test_lock_check_does_not_evaluate_annotations_older_pythons_reject():
+    path = _ROOT / "build-python-sdist" / "scripts" / "check-lock-versions.py"
+    specification = importlib.util.spec_from_file_location("check_lock_versions", path)
+    assert specification is not None
+    assert specification.loader is not None
+    module = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(module)
+
+    assert module.packages.__annotations__ == {"path": "Path", "return": "list[dict[str, str]]"}

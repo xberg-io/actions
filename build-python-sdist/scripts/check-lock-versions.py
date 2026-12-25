@@ -9,6 +9,8 @@ from the registry is compared with the member's own version.
 
 # ~keep The lock is read line by line because `tomllib` needs Python 3.11, which registry mode does not require.
 
+from __future__ import annotations
+
 import re
 import sys
 from pathlib import Path
