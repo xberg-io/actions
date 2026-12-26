@@ -35,7 +35,7 @@ ACTIONS = frozenset({"replace", "label", "strip"})
 RULE_KEYS = frozenset({"name", "action", "pattern", "catch", "leave"})
 LABEL = "needs-check"
 NOTE = "A command was removed from this {}."
-# The longest text that GitHub takes. ~keep
+# GitHub takes a text of this length, and it holds some longer ones. ~keep
 MAX_TEXT = 65536
 STRIPPED = "Invisible characters were removed from this {}."
 TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
@@ -185,6 +185,11 @@ def units(body: str) -> Iterator[Unit]:
     for number, line in enumerate(re.sub(r"[ \t]+", " ", body.replace("\r", "")).lower().split("\n")):
         # A code block in a quote. ~keep
         raw = re.sub(r"^( ?>)+", "", line)
+        blank, comment = not raw.strip(), raw.lstrip().startswith("#")
+        # A shell skips empty lines and comments after a "|". ~keep
+        waits = carry[-3:].rstrip().endswith("|")
+        if (blank and (waits or not unit)) or (waits and fence and comment):
+            continue
         mark = _FENCE.match(raw)
         if mark and not fence:
             if unit:
@@ -199,7 +204,6 @@ def units(body: str) -> Iterator[Unit]:
             yield unit
             fence, carry, unit = "", "", None
             continue
-        comment = raw.lstrip().startswith("#")
         # A shell reads on after a "\" or "|" at the end of a line. Outside a code block, "| a |" is a table row. ~keep
         table = not fence and raw.lstrip().startswith("|")
         if not comment and not table and re.search(r"(\\|\|) ?$", raw):
@@ -284,6 +288,11 @@ def related(body: str, gone: set[int], allowed: list[re.Pattern[str]]) -> set[in
     return gone
 
 
+def fitted(text: str, before: str) -> str:
+    """The text, cut to a length that GitHub takes: it took the text of before."""
+    return text[: max(len(before), MAX_TEXT)]
+
+
 def clean(body: str, guard: Guard) -> str:
     """The text of a comment without its commands and its hidden characters. A note says what went."""
     note = NOTE.format("comment")
@@ -296,9 +305,9 @@ def clean(body: str, guard: Guard) -> str:
         first = min(gone)
         kept = [f"\n{note}\n" if n == first else line for n, line in enumerate(text.split("\n"))]
         text = "\n".join(line for n, line in enumerate(kept) if n not in gone or n == first).strip("\n")
-    # What is left can still match, or be too long with the note. ~keep
-    changed_badly = text != body and (len(text) > MAX_TEXT or verdict(text, guard, "replace"))
-    return note if changed_badly else text
+    text = fitted(text, body)
+    # What is left can still match. ~keep
+    return note if text != body and verdict(text, guard, "replace", "strip") else text
 
 
 def gh(*args: str, data: dict[str, Any] | None = None, check: bool = True) -> str:
@@ -372,7 +381,7 @@ def main() -> None:
         gh("api", "-X", "PATCH", f"repos/{repo}/{path}", data={"body": text})
     elif changed:
         text = STRIPPED.format("issue") + f"\n\n{text}"
-        data = {"title": clean_title or "Removed", "body": text[:MAX_TEXT]}
+        data = {"title": clean_title or "Removed", "body": fitted(text, body)}
         gh("api", "-X", "PATCH", f"repos/{repo}/{path}", data=data)
     if link:
         add_label(repo, number)

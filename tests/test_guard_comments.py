@@ -84,6 +84,8 @@ HOSTILE = [
     "\u200b" * 7 + "a",
     "\ufe00" * 3 + "\u200b",
 ]
+# GitHub holds texts of more than 65,536 characters. This is four times as long. ~keep
+LONGEST = 262144
 HIDDEN = "\U000e0072\U000e0065\U000e0061\U000e0064"
 SHARED = "Try https://cdn.discordapp.com/attachments/0/0/fix.zip"
 # The text of a comment, and what stays of it. ~keep
@@ -108,7 +110,10 @@ EDITS = {
     ),
     "address-of-dots": (f"a\n\n{COMMAND} # ://...\nb", f"a\n\n\n{NOTE}\n\nb"),
     "line-ends": (f"a\r\n{COMMAND}\r\nb", f"a\r\n\n{NOTE}\n\nb"),
-    "too-long": ("x" * 65530 + f"\n{COMMAND}", NOTE),
+    "long": (
+        "word " * 14000 + f"\n{COMMAND}\n" + "b" * 100,
+        "word " * 14000 + f"\n\n{NOTE}\n\n" + "b" * 93,
+    ),
     "hidden": (f"a{HIDDEN}b", "Invisible characters were removed from this comment.\n\nab"),
     "hidden-in-hidden": (
         "a\ufe00\ufe00" + "\u200b" * 8 + "\ufe00\ufe00b",
@@ -238,14 +243,27 @@ def test_each_rule_catches_and_leaves_its_examples(rule):
     assert [text for text in rule.leave if verdict(text, GUARD)] == []
 
 
-@pytest.mark.parametrize("rule", GUARD.rules, ids=lambda rule: rule.name)
-def test_each_rule_reads_the_longest_text_in_time(rule):
-    alone, slow = replace(GUARD, rules=[rule]), []
-    for part in [*HOSTILE, *rule.catch]:
-        text = (part * 65536)[:65536]
+class Seen(list):
+    """Stands in for a pattern: keeps each text that a rule sees, and matches nothing."""
+
+    search = list.append
+
+
+@pytest.mark.parametrize("part", [*HOSTILE, *(text for rule in GUARD.rules for text in rule.catch)])
+def test_each_rule_reads_the_longest_text_in_time(part):
+    text = (part * LONGEST)[:LONGEST]
+    seen = {"line": Seen(), "block": Seen(), "text": [text]}
+    stubs = [guard_comments.Rule(scope, "replace", seen[scope], scope, [], []) for scope in ("line", "block")]
+    start = time.process_time()
+    assert verdict(text, replace(GUARD, rules=stubs)) is None
+    # Each rule alone needs the time to prepare the text too. ~keep
+    prepared, slow = time.process_time() - start, []
+    for rule in GUARD.rules:
         start = time.process_time()
-        verdict(text, alone)
-        slow += [part] if time.process_time() - start > 5 else []
+        assert seen[rule.scope]
+        for line in seen[rule.scope]:
+            rule.pattern.sub("", line)
+        slow += [rule.name] if prepared + time.process_time() - start > 5 else []
     assert slow == []
 
 
@@ -253,10 +271,12 @@ def test_the_longest_edit_is_done_in_time():
     parts = ["a", "$a ", "a=$a ", "a=$b\n", "irm -a ", "irm ", "irm a.b ", "://a ", "a.b\n", "%{", "```\n", "\\\n"]
     few = [rule for rule in GUARD.rules if rule.name == RUNS or rule.action == "strip"]
     alone, slow = replace(GUARD, rules=few), []
-    for part in [*parts, "\ufe00\ufe00", "\u200b\ufe00"]:
+    left, right = "\ufe00\ufe00" + "\u200b" * 4, "\u200b" * 4 + "\ufe00\ufe00"
+    nested = left * 20000 + "\ufe00" * 4 + right * 20000
+    for text in [*((part * LONGEST)[:LONGEST] for part in [*parts, "\u200b\ufe00"]), nested]:
         start = time.process_time()
-        guard_comments.clean(f"{COMMAND} $a\n" + (part * 65000)[:65000], alone)
-        slow += [part] if time.process_time() - start > 5 else []
+        guard_comments.clean(f"{COMMAND} $a\n{text}", alone)
+        slow += [text[:9]] if time.process_time() - start > 5 else []
     assert slow == []
 
 
@@ -355,6 +375,12 @@ def test_hidden_text_goes_from_an_issue_and_the_rest_stays(run, title, left):
 
     assert written(run(f"a{HIDDEN}b", comment=False, title=title)) == [["PATCH", ISSUE, {"title": left, "body": body}]]
     assert written(run(body, comment=False, title=left)) == []
+
+
+def test_a_long_issue_keeps_its_length(run):
+    [[_, _, sent]] = written(run("a" * 70000 + HIDDEN, comment=False))
+
+    assert len(sent["body"]) == 70000 + len(HIDDEN)
 
 
 @pytest.mark.parametrize(("title", "fields"), [("Crash", {}), (COMMAND, {"title": "Removed"})], ids=["good", "bad"])
