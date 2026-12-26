@@ -4,11 +4,25 @@ This file lists the code in this repository that comes from other projects.
 
 ## gentle-ai
 
-- Source: <https://github.com/Gentleman-Programming/gentle-ai>, `.github/scripts/comment_guard.py` at commit
-  `e4f678e082939535201fb804903bb304eebfbebd`
-- Used in: `guard-comments/scripts/comment_guard.py`, and the upstream samples in `tests/test_guard_comments_rules.py`
-- Changes: the allowed addresses match as a whole and can come from the caller, more forms of a command are found, and
-  the calls to GitHub are in a separate script
+- Source: <https://github.com/Gentleman-Programming/gentle-ai> at commit `e4f678e082939535201fb804903bb304eebfbebd`
+
+| File here                                      | File there                            |
+| ---------------------------------------------- | ------------------------------------- |
+| `.github/scripts/comment_guard.py`             | the same path                         |
+| `.github/workflows/reusable-comment-guard.yml` | `.github/workflows/comment-guard.yml` |
+
+Changes in the script:
+
+- `ALLOWED` also has the addresses of the lilbee and beehest install scripts.
+- The samples and the self-test that reads them are left out, because the samples hold live addresses. They are in
+  `tests/test_reusable_comment_guard.py` with harmless addresses.
+
+Changes in the workflow:
+
+- The trigger is `workflow_call`, so other repositories can call it.
+- The script comes from the repository and the commit of the shared workflow, not from the default branch of the caller.
+
+Everything else is as upstream wrote it. Do not edit or format the two files for another reason.
 
 ```text
 MIT License

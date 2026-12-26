@@ -6,8 +6,8 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ### Added
 
-- `guard-comments`: replaces a command that downloads and runs code when a stranger posts it in a comment, an issue or a
-  pull request, hides the comment and labels the thread. The original text stays in the edit history.
+- `reusable-comment-guard.yml`: deletes a comment that tells the reader to download and run code, and blanks, closes and
+  locks such an issue. The rules come from gentle-ai. Text from people with write access and from bots stays.
 
 ## [1.57.1] - 2026-12-26
 
