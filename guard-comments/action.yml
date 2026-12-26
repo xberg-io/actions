@@ -1,0 +1,25 @@
+name: Guard Comments
+description: >
+  Delete a comment, or close an issue, that tells the reader to download
+  a script and run it. People with write access and bots are left alone.
+
+inputs:
+  allowed-addresses:
+    description: >
+      Newline-separated list of https:// addresses that an install command
+      can also use, added to the list in rules.toml. The whole address must
+      match.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Guard comments
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        INPUT_ALLOWED_ADDRESSES: ${{ inputs.allowed-addresses }}
+      run: |
+        python3 "$GITHUB_ACTION_PATH/scripts/guard_comments.py"

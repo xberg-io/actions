@@ -1,8 +1,7 @@
 required_version = ">=0.36.0"
 
 [discovery]
-# comment_guard.py comes from another project, see ATTRIBUTIONS.md. ~keep
-exclude = ["**/*.lock", "/.ai-rulez/.generated-manifest.json", "/.github/scripts/comment_guard.py"]
+exclude = ["**/*.lock", "/.ai-rulez/.generated-manifest.json"]
 
 [per_file_ignores]
 # ai-rulez rule bodies are fragments, not documents: the generator emits the `### <rule-name>`
@@ -262,7 +261,7 @@ stages = ["pre-commit"]
 snapshot_include = [".venv"]
 
 [hooks.builtin]
-lint = { exclude = ["**/*.lock", "/.ai-rulez/.generated-manifest.json", "/.github/scripts/comment_guard.py"] }
+lint = { exclude = ["**/*.lock", "/.ai-rulez/.generated-manifest.json"] }
 fmt = { exclude = [
   # ai-rulez owns these OKF indexes; keep lint and canonical freshness checks. ~keep
   # https://github.com/Goldziher/ai-rulez/issues/533
@@ -274,7 +273,6 @@ fmt = { exclude = [
   "/.ai-rulez/skills/testing-conventions/index.md",
   "**/*.lock",
   "/.ai-rulez/.generated-manifest.json",
-  "/.github/scripts/comment_guard.py",
 ] }
 commit = { stages = ["commit-msg"] }
 file_safety = { exclude = [

@@ -6,8 +6,9 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ### Added
 
-- `reusable-comment-guard.yml`: deletes a comment that tells the reader to download and run code, and blanks, closes and
-  locks such an issue. The rules come from gentle-ai. Text from people with write access and from bots stays.
+- `guard-comments`: deletes a comment that tells the reader to download a script and run it, and leaves one note. An
+  issue with such a command loses its text and is closed and locked. The rules and the allowed addresses are in one data
+  file.
 
 ## [1.57.1] - 2026-12-26
 

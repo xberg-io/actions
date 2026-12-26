@@ -151,6 +151,12 @@ not step outputs: a composite action propagates only the outputs it declares, so
 | `check-docker-image-size` | Inspect a locally-loaded image, warn or fail on size threshold, write step summary |
 | `pack-source-bundle`      | Tar+zstd a set of paths into a release-ready bundle with sha256 sidecar            |
 
+### Moderation
+
+| Action                                       | Description                                                                        |
+| -------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [`guard-comments`](guard-comments/README.md) | Remove a comment or an issue that tells the reader to download a script and run it |
+
 ## Reusable Workflows
 
 | Workflow                             | Description                                                                                                                                                                                                                                                                                                                |
@@ -167,7 +173,6 @@ not step outputs: a composite action propagates only the outputs it declares, so
 | `reusable-actions-bump.yml`          | Move every `uses:` ref to its latest major version with gh-actions-updater, run actionlint, then push to the default branch or open a pull request (`mode: push` or `pr`)                                                                                                                                                  |
 | `reusable-swift-release-prepare.yml` | Build the Swift artifact bundle once on macOS, pin its checksum into `Package.swift`, push that commit and the release tag atomically, and attach the exact ZIP and receipt to a draft release. Publish Release then verifies and reuses it ([two-step procedure](prepare-swift-release/README.md#two-step-swift-release)) |
 | `reusable-cli-release.yml`           | Build Rust CLI binaries across a target matrix and upload them to a GitHub release; `macos-deployment-target` (e.g. `26.0`) sets `MACOSX_DEPLOYMENT_TARGET` on the macOS legs, which a caller's workflow-level `env` cannot reach                                                                                          |
-| `reusable-comment-guard.yml`         | Delete a comment that tells the reader to download and run code, and blank, close and lock such an issue                                                                                                                                                                                                                   |
 
 `reusable-validate.yml` takes `check-toolchain: true` to run [`check-toolchain`](check-toolchain/README.md) before
 any setup step, failing on drift from the xberg-io/toolchains baseline named in `toolchains.toml`.
@@ -223,47 +228,6 @@ jobs:
         claude=5850
         codex=6450
 ```
-
-### Comment guard
-
-`reusable-comment-guard.yml` runs the comment guard of gentle-ai (see [ATTRIBUTIONS.md](ATTRIBUTIONS.md)). Copy this
-workflow to `.github/workflows/comment-guard.yaml` on the default branch:
-
-```yaml
-name: Comment guard
-
-on:
-  issue_comment:
-    types: [created, edited]
-  issues:
-    types: [opened, edited]
-
-permissions: {}
-
-jobs:
-  guard:
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
-    uses: xberg-io/actions/.github/workflows/reusable-comment-guard.yml@v1
-```
-
-- A comment with a command that downloads and runs code is deleted. One note on the issue says why.
-- The text of such an issue is replaced with the note, and the issue is closed and locked.
-- Text from an owner, a member, a collaborator, a person with write access or a bot stays.
-- An install command stays when its address is in `ALLOWED` in `.github/scripts/comment_guard.py`. To add an address, open
-  a pull request that changes this list, and give the whole path.
-
-Use only the two events above. They run the workflow file of the default branch, so a contributor cannot change it. The
-job checks out no code. It reads the script from this repository at the commit of the shared workflow.
-
-Limits:
-
-- The description of a pull request and the comments on its code are not checked.
-- A deleted text cannot be restored. GitHub can send it by email before the job ends.
-- An attacker can write a command in a form that no rule knows.
-- An allowed install command is removed when it is quoted as the source of a table row, with `\|` for the pipe.
 
 ## Toolchains through mise
 

@@ -6,23 +6,18 @@ This file lists the code in this repository that comes from other projects.
 
 - Source: <https://github.com/Gentleman-Programming/gentle-ai> at commit `e4f678e082939535201fb804903bb304eebfbebd`
 
-| File here                                      | File there                            |
-| ---------------------------------------------- | ------------------------------------- |
-| `.github/scripts/comment_guard.py`             | the same path                         |
-| `.github/workflows/reusable-comment-guard.yml` | `.github/workflows/comment-guard.yml` |
+| File here                                  | Part that comes from `.github/scripts/comment_guard.py` there               |
+| ------------------------------------------ | --------------------------------------------------------------------------- |
+| `guard-comments/rules.toml`                | The rules and the allowed addresses                                         |
+| `guard-comments/scripts/guard_comments.py` | The reading of lines and code blocks, the install commands, and the actions |
+| `tests/test_guard_comments.py`             | The samples                                                                 |
 
-Changes in the script:
+Changes:
 
-- `ALLOWED` also has the addresses of the lilbee and beehest install scripts.
-- The samples and the self-test that reads them are left out, because the samples hold live addresses. They are in
-  `tests/test_reusable_comment_guard.py` with harmless addresses.
-
-Changes in the workflow:
-
-- The trigger is `workflow_call`, so other repositories can call it.
-- The script comes from the repository and the commit of the shared workflow, not from the default branch of the caller.
-
-Everything else is as upstream wrote it. Do not edit or format the two files for another reason.
+- The rules are data. Some patterns are written in another way, so that a long hostile text cannot stall them.
+- Two rules are new: a PowerShell script block made from a download, and `rundll32` with a network share.
+- The install addresses of lilbee and beehest are new.
+- The samples use harmless addresses.
 
 ```text
 MIT License

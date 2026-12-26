@@ -31,8 +31,6 @@ build.targets.wheel.packages = ["scripts"]
 [tool.ruff]
 target-version = "py311"
 line-length = 120
-# From another project, see ATTRIBUTIONS.md. ~keep
-extend-exclude = [".github/scripts/comment_guard.py"]
 format.docstring-code-line-length = 120
 format.docstring-code-format = true
 lint.select = ["ALL"]
@@ -121,6 +119,7 @@ search-path = [
   "build-csharp-natives/scripts",
   "build-elixir-natives/scripts",
   "build-java-natives/scripts",
+  "guard-comments/scripts",
   "publish-github-release/scripts",
   "publish-homebrew-source-formulas/scripts",
   "publish-scoop-manifests/scripts",
