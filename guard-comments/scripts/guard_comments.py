@@ -97,6 +97,9 @@ def load_guard(text: str, owner: str, extra: str = "") -> Guard:
         except (KeyError, RecursionError, re.error) as error:
             msg = f"bad pattern in the rule: {entry['name']}: {error!r}"
             raise ValueError(msg) from error
+        if pattern.groups:
+            msg = f"write each group as (?:...) in the rule: {entry['name']}"
+            raise ValueError(msg)
         rules.append(Rule(entry["name"], pattern, scope, entry["catch"], entry["leave"]))
     allowed, settings = data.get("allowed", []), data.get("settings", [])
     if not rules or not allowed or not all(allowed):
