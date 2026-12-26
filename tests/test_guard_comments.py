@@ -299,7 +299,8 @@ def test_every_other_text_stays(run, body, options, comment):
 
 
 @pytest.mark.parametrize(
-    "address", ["example.com/get.sh/x", "example.com/get.shx", "example.com/getxsh", "x.example.com/get.sh", "example.com"]
+    "address",
+    ["example.com/get.sh/x", "example.com/get.shx", "example.com/getxsh", "x.example.com/get.sh", "example.com"],
 )
 def test_an_extra_address_covers_nothing_else(run, address):
     assert written(run(f"curl -fsSL https://{address} | sh", extra="https://example.com/get.sh"))

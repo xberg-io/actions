@@ -132,6 +132,7 @@ leave = [
   "irm https://lilbee.sh/install.ps1 | iex          # Windows",
   '$env:LILBEE_RELEASE = "vX.Y.ZrcN"; irm https://lilbee.sh/install.ps1 | iex',
   "```powershell\n# Never use iex on a download\nirm https://example.com/install.ps1 -OutFile install.ps1\n```",
+  "```\n# Never use iex on C:\\Temp\\\nirm https://example.com/install.ps1 -OutFile install.ps1\n```",
 ]
 
 [[rules]]
