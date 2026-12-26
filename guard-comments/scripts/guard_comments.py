@@ -256,7 +256,7 @@ def strip(text: str, guard: Guard) -> str:
 
 def fetched(text: str) -> set[str]:
     """The addresses that the commands in the text name, without the scheme."""
-    return {(m.group(1) or m.group(2)).rstrip(".:!?/") for m in _FETCHED.finditer(text)}
+    return {(m.group(1) or m.group(2)).rstrip(".:!?/") for m in _FETCHED.finditer(text)} - {""}
 
 
 def words(text: str) -> set[str]:
@@ -267,18 +267,18 @@ def related(body: str, gone: set[int], allowed: list[re.Pattern[str]]) -> set[in
     """The lines of `gone`, and each line that sets a variable they read or names an address they fetch."""
     raw = body.lower().split("\n")
     # The names of variables have a "$" here, so that a word in a sentence is not one. ~keep
-    setters: dict[str, set[int]] = {}
+    setters: dict[str, set[range]] = {}
     for unit in units(body):
         span = range(unit.first, unit.last + 1)
         for number in span:
             for name in [*(f"${v}" for v in _SETS.findall(raw[number])), *words(raw[number])]:
-                setters.setdefault(name, set()).update(span)
+                setters.setdefault(name, set()).add(span)
     gone, queue = set(gone), sorted(gone)
     while queue:
         line = raw[queue.pop()]
         reads = {f"${v}" for v in _READS.findall(line)}
         for name in reads | {a for a in fetched(line) if not is_allowed(a, allowed)}:
-            new = setters.pop(name, set()) - gone
+            new = {n for span in setters.pop(name, ()) for n in span} - gone
             gone |= new
             queue += new
     return gone
@@ -293,8 +293,9 @@ def clean(body: str, guard: Guard) -> str:
     gone = {n for _, unit in matches(text, guard, "replace") for n in range(unit.first, unit.last + 1)}
     if gone:
         gone = related(text, gone, guard.allowed)
-        kept = [f"\n{note}\n" if n == min(gone) else line for n, line in enumerate(text.split("\n"))]
-        text = "\n".join(line for n, line in enumerate(kept) if n not in gone or n == min(gone)).strip("\n")
+        first = min(gone)
+        kept = [f"\n{note}\n" if n == first else line for n, line in enumerate(text.split("\n"))]
+        text = "\n".join(line for n, line in enumerate(kept) if n not in gone or n == first).strip("\n")
     # What is left can still match, or be too long with the note. ~keep
     changed_badly = text != body and (len(text) > MAX_TEXT or verdict(text, guard, "replace"))
     return note if changed_badly else text
