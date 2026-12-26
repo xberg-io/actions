@@ -4,6 +4,11 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `guard-comments`: replaces a command that downloads and runs code when a stranger posts it in a comment, an issue or a
+  pull request, hides the comment and labels the thread. The original text stays in the edit history.
+
 ## [1.57.1] - 2026-12-26
 
 ### Fixed

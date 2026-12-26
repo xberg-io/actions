@@ -151,6 +151,12 @@ not step outputs: a composite action propagates only the outputs it declares, so
 | `check-docker-image-size` | Inspect a locally-loaded image, warn or fail on size threshold, write step summary |
 | `pack-source-bundle`      | Tar+zstd a set of paths into a release-ready bundle with sha256 sidecar            |
 
+### Moderation
+
+| Action                                       | Description                                                                                           |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [`guard-comments`](guard-comments/README.md) | Replace a command that downloads and runs code in a comment, issue or pull request, and hide the comment |
+
 ## Reusable Workflows
 
 | Workflow                             | Description                                                                                                                                                                                                                                                                                                                |

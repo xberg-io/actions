@@ -119,6 +119,7 @@ search-path = [
   "build-csharp-natives/scripts",
   "build-elixir-natives/scripts",
   "build-java-natives/scripts",
+  "guard-comments/scripts",
   "publish-github-release/scripts",
   "publish-homebrew-source-formulas/scripts",
   "publish-scoop-manifests/scripts",
