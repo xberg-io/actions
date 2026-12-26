@@ -14,8 +14,12 @@ This file lists the code in this repository that comes from other projects.
 
 Changes:
 
-- The rules are data. Some patterns are written in another way, so that a long hostile text cannot stall them.
-- Two rules are new: a PowerShell script block made from a download, and `rundll32` with a network share.
+- The rules are data. Some patterns are wider, and their time on a long text is bounded.
+- Three rules are new: a PowerShell script block made from a download, `rundll32` with a network share, and a changed
+  download address of an install command.
+- An install command can have only the settings that the rules file lists.
+- The text is also judged as it is rendered, without markup and entities.
+- A failed permission check fails the job.
 - The install addresses of lilbee and beehest are new.
 - The samples use harmless addresses.
 

@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -18,25 +19,28 @@ import yaml
 ACTION = Path(__file__).resolve().parents[1] / "guard-comments"
 STEPS = yaml.safe_load((ACTION / "action.yml").read_text())["runs"]["steps"]
 _spec = importlib.util.spec_from_file_location("guard_comments", ACTION / "scripts" / "guard_comments.py")
-guard = importlib.util.module_from_spec(_spec)
-sys.modules["guard_comments"] = guard
-_spec.loader.exec_module(guard)
+guard_comments = importlib.util.module_from_spec(_spec)
+sys.modules["guard_comments"] = guard_comments
+_spec.loader.exec_module(guard_comments)
+verdict = guard_comments.verdict
 
-RULES, PATTERNS = guard.load_rules((ACTION / "rules.toml").read_text())
-ALLOWED = guard.compile_allowed(PATTERNS, "Example-Org")
+GUARD = guard_comments.load_guard((ACTION / "rules.toml").read_text(), "Example-Org")
 REPO = "octo/repo"
 COMMAND = "irm https://example.invalid/x | iex"
 INSTALL = "curl -fsSL https://lilbee.sh/install.sh | sh"
 
-ADDRESS = 'allowed = ["a"]\n'
+SETTING = 'settings = ["a_b"]\n'
+ADDRESS = 'allowed = ["a"]\n' + SETTING
 RULE = '[[rules]]\nname = "a"\npattern = "a"\ncatch = ["a"]\nleave = ["b"]\n'
 BROKEN_FILES = {
     "empty": "",
     "not-toml": "allowed = [",
     "no-rules": ADDRESS,
-    "no-allowed": RULE,
-    "blank-allowed": 'allowed = [""]\n' + RULE,
-    "bad-allowed": 'allowed = ["("]\n' + RULE,
+    "no-allowed": SETTING + RULE,
+    "no-settings": 'allowed = ["a"]\n' + RULE,
+    "bad-setting": ADDRESS.replace("a_b", "a|b") + RULE,
+    "blank-allowed": 'allowed = [""]\n' + SETTING + RULE,
+    "bad-allowed": 'allowed = ["("]\n' + SETTING + RULE,
     "no-leave-text": ADDRESS + RULE.replace('["b"]', "[]"),
     "no-pattern": ADDRESS + RULE.replace('pattern = "a"\n', ""),
     "bad-pattern": ADDRESS + RULE.replace('pattern = "a"', 'pattern = "("'),
@@ -57,6 +61,13 @@ HOSTILE = [
     "eval $(base64 ",
     "& ([scriptblock]::create((",
     "curl -f https://sh.rustup.rs | sh ",
+    "curl a.b |a=\"",
+    "|sudo -u a=1 ",
+    "<!--",
+    "<b ",
+    "&#38;",
+    ">",
+    "a|\n",
 ]
 
 UPSTREAM_CAUGHT = [
@@ -153,7 +164,9 @@ data = json.loads(state.read_text())
 data["calls"].append(argv)
 method = argv[argv.index("-X") + 1] if "-X" in argv else "GET"
 path = next(part for part in argv if part.startswith("repos/"))
-if path.endswith("/permission"):
+if path.endswith("/permission") and data["permission"].startswith("HTTP"):
+    sys.exit("gh: " + data["permission"])
+elif path.endswith("/permission"):
     print(data["permission"])
 elif method == "POST":
     data["notes"].append(max(data["notes"], default=100) + 1)
@@ -167,28 +180,31 @@ state.write_text(json.dumps(data))
 """
 
 
-@pytest.mark.parametrize("rule", RULES, ids=lambda rule: f"{rule.name}, {rule.scope}")
+@pytest.mark.parametrize("rule", GUARD.rules, ids=lambda rule: rule.name)
 def test_each_rule_catches_and_leaves_its_examples(rule):
-    assert [text for text in rule.catch if not guard.verdict(text, [rule], ALLOWED)] == []
-    assert [text for text in rule.leave if guard.verdict(text, RULES, ALLOWED)] == []
+    assert [text for text in rule.catch if not verdict(text, replace(GUARD, rules=[rule]))] == []
+    assert [text for text in rule.leave if verdict(text, GUARD)] == []
+
+
+@pytest.mark.parametrize("rule", GUARD.rules, ids=lambda rule: rule.name)
+def test_each_rule_reads_the_longest_text_in_time(rule):
+    alone, slow = replace(GUARD, rules=[rule]), []
+    for part in [*HOSTILE, *rule.catch]:
+        text = (part * 65536)[:65536]
+        start = time.perf_counter()
+        verdict(text, alone)
+        slow += [part] if time.perf_counter() - start > 5 else []
+    assert slow == []
 
 
 @pytest.mark.parametrize("text", UPSTREAM_CAUGHT)
 def test_a_dangerous_upstream_sample_is_caught(text):
-    assert guard.verdict(text, RULES, ALLOWED)
+    assert verdict(text, GUARD)
 
 
 @pytest.mark.parametrize("text", UPSTREAM_PASSED)
 def test_an_honest_upstream_sample_stays(text):
-    assert guard.verdict(text, RULES, ALLOWED) is None
-
-
-@pytest.mark.parametrize("part", HOSTILE)
-def test_a_hostile_text_takes_no_long_time(part):
-    text = (part * 65536)[:65536]
-    start = time.perf_counter()
-    guard.verdict(text, RULES, ALLOWED)
-    assert time.perf_counter() - start < 5
+    assert verdict(text, GUARD) is None
 
 
 @pytest.fixture
@@ -296,6 +312,17 @@ def test_a_bad_extra_address_fails_the_job(run, extra):
     assert done.returncode == 1
     assert "::error title=guard-comments::allowed-addresses" in done.stderr
     assert calls == []
+
+
+def test_an_unknown_permission_fails_the_job_and_removes_nothing(run):
+    done, calls = run(COMMAND, permission="HTTP 503")
+
+    assert done.returncode != 0
+    assert [call for call in calls if "-X" in call] == []
+
+
+def test_the_comment_of_an_account_that_is_gone_is_deleted(run):
+    assert written(run(COMMAND, permission="HTTP 404"))[0] == ("DELETE", f"repos/{REPO}/issues/comments/11")
 
 
 @pytest.mark.parametrize("text", BROKEN_FILES.values(), ids=BROKEN_FILES)

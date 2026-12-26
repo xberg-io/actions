@@ -54,6 +54,8 @@ uses the action.
 - **A rule** is one `[[rules]]` entry: a name, a pattern, texts that it must catch and texts that it must leave alone. A
   test runs the texts of every rule, so a new rule needs no test code.
 - **An address** is one line in `allowed`. If only one repository needs the address, use the input.
+- **A setting** is one name in `settings`, such as `ollama_version`. An allowed install command can set it before the
+  shell. Add a name only if the docs of the installer show it.
 
 Write every dangerous address on `example.invalid`. A rules file that is empty or broken fails the job.
 
