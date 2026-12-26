@@ -98,7 +98,7 @@ leave = ["certutil -hashfile setup.zip SHA256", "certutil -urlcache * delete"]
 
 [[rules]]
 name = "runs a decoded payload"
-pattern = '''base64\s+(?:-d|--decode)\b[^\n|]{0,200}(?:\|[^\n|]{0,200}){0,4}\|\s*{{shell}}|(?:(?:ba|z|da|k)?sh\s+-c|eval)\s+["']?\$\([^)\n]*base64\s+(?:-d|--decode)\b'''
+pattern = '''base64\s+(?:-d|--decode)\b[^\n|]{0,200}(?:\|[^\n|]{0,200}){0,4}\|\s*{{shell}}|(?:(?:ba|z|da|k)?sh\s+-c|eval)\s+["']?\$\((?:[^)\n]{1001}|[^)\n]{0,1000}?base64\s+(?:-d|--decode)\b)'''
 catch = ["echo ZXhpdA== | base64 -d | sh", 'sh -c "$(echo ZXhpdA== | base64 -d)"']
 leave = ["echo aGVsbG8= | base64 -d"]
 

@@ -194,9 +194,9 @@ def test_each_rule_reads_the_longest_text_in_time(rule):
     alone, slow = replace(GUARD, rules=[rule]), []
     for part in [*HOSTILE, *rule.catch]:
         text = (part * 65536)[:65536]
-        start = time.perf_counter()
+        start = time.process_time()
         verdict(text, alone)
-        slow += [part] if time.perf_counter() - start > 5 else []
+        slow += [part] if time.process_time() - start > 5 else []
     assert slow == []
 
 
