@@ -39,7 +39,7 @@ TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 TRUSTED_PERMISSIONS = frozenset({"admin", "maintain", "write"})
 
 # The whole of a genuine install command: a download straight into a shell, with nothing between them and nothing after. ~keep
-_ADDRESS = r"(?P<q>[\"']?)(?P<address>(https://)?[a-z0-9][a-z0-9._/-]*)(?P=q)"
+_ADDRESS = r"(?P<q>[\"']?)(?P<address>(https://)?[a-z0-9][a-z0-9._/-]*(\?\w+=\w+)?)(?P=q)"
 _FLAGS = r"( (-[fsl#q]+|-q?o ?-|--proto '?=https'?|--tlsv1\.[23]|--fail|--silent|--show-error|--location)){0,8}"
 _CURL = r"(curl|wget)" + _FLAGS + " " + _ADDRESS + _FLAGS
 _IRM = r"(irm|iwr|invoke-restmethod|invoke-webrequest)( -useb(asicparsing)?| -uri)* " + _ADDRESS
@@ -141,7 +141,9 @@ def plain(line: str) -> str:
 def rendered(body: str) -> str:
     """About the text that a reader copies and a shell sees: no inline markup, entities, empty quotes or escapes."""
     text = _INLINE_TAG.sub("", re.sub(r"<!--[^\n]{0,200}?-->", "", body, flags=re.IGNORECASE))
-    return re.sub(r"(?<=\w)(\\|''|\"\")(?=\w)", "", html.unescape(text))
+    text = re.sub(r"(?<=\w)\\(?=\w)", "", html.unescape(text))
+    # A shell reads `c''url` and `'s'h` as one word. ~keep
+    return re.sub(r"(?<=\w)([\"'])(\w*)\1|([\"'])(\w+)\3(?=\w)", r"\2\4", text)
 
 
 def lines(body: str) -> Iterator[tuple[str, int]]:
