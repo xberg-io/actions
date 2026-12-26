@@ -1,7 +1,8 @@
 name: Guard Comments
 description: >
-  Delete a comment, or close an issue, that tells the reader to download
-  a script and run it. People with write access and bots are left alone.
+  Take the command out of a comment, or close an issue, that tells the
+  reader to download a script and run it. People with write access and bots
+  are left alone.
 
 inputs:
   allowed-addresses:

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Remove a new comment or issue that tells the reader to download a script and run it.
+"""Take the command out of a new comment or issue that tells the reader to download a script and run it.
 
-A comment is deleted, and one note on the issue says why. The text of an issue is replaced with the note, and the
-issue is closed and locked. The rules are in rules.toml. The text is only read: nothing in it runs, no address in it is
-opened, and it is never part of a command line.
+The command in a comment is replaced with a note, and the rest of the comment stays. The text of an issue is replaced
+with the note, and the issue is closed and locked. The rules are in rules.toml, and each one names its action. The text
+is only read: nothing in it runs, no address in it is opened, and it is never part of a command line.
 
 Adapted from the comment guard of Gentleman-Programming/gentle-ai (MIT, see ATTRIBUTIONS.md).
 
@@ -22,7 +22,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -30,11 +30,14 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 RULES = Path(__file__).resolve().parents[1] / "rules.toml"
-SCOPES = frozenset({"line", "block"})
-RULE_KEYS = frozenset({"name", "pattern", "catch", "leave"})
-MARKER = "<!-- comment-guard -->"
-# The notes of this action. Anyone can paste MARKER into a comment. ~keep
-NOTES = f'.[] | select(.user.login == "github-actions[bot]" and (.body | contains("{MARKER}"))) | .id'
+SCOPES = frozenset({"line", "block", "text"})
+ACTIONS = frozenset({"replace", "label", "strip"})
+RULE_KEYS = frozenset({"name", "action", "pattern", "catch", "leave"})
+LABEL = "needs-check"
+NOTE = "A command was removed from this {}."
+# The longest text that GitHub takes. ~keep
+MAX_TEXT = 65536
+STRIPPED = "Invisible characters were removed from this {}."
 TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 TRUSTED_PERMISSIONS = frozenset({"admin", "maintain", "write"})
 
@@ -59,12 +62,21 @@ INSTALL_COMMANDS = [
 ]
 _FENCE = re.compile(r" ?(`{3,}|~{3,})")
 _EXTRA_ADDRESS = re.compile(r"https://([a-z0-9-]+\.)+[a-z]{2,}(/[a-z0-9._-]+)*/?")
+# What builds the address of a command: the variables that it reads, and the lines that set them. ~keep
+_READS = re.compile(r"[$%]\{?(?:env:)?(\w+)")
+_SETS = re.compile(r"\b(\w++)[ \t]{0,9}\+?=(?!=)")
+_FETCHED = re.compile(
+    r"://([^\s\"'`()<>\[\]|,;]+)|\b(?:irm|iwr|invoke-\w+|curl|wget)\s+(?:-\S+\s+){0,20}+"
+    r"[\"']?([\w-]+\.[^\s\"'`()<>|,;]+)"
+)
+_WORD_ENDS = re.compile(r"[\s\"'`()<>\[\]|,;]+")
 _INLINE_TAG = re.compile(r"</?(a|b|big|code|del|em|font|i|ins|kbd|mark|s|small|span|strong|sub|sup|tt|u|var)\b[^<>]*>")
 
 
 @dataclass(frozen=True)
 class Rule:
     name: str
+    action: str
     pattern: re.Pattern[str]
     scope: str
     catch: list[str]
@@ -76,6 +88,16 @@ class Guard:
     rules: list[Rule]
     allowed: list[re.Pattern[str]]
     installs: list[re.Pattern[str]]
+
+
+@dataclass
+class Unit:
+    """A code block with its fences, or one line outside a block with the lines that continue it."""
+
+    first: int
+    last: int
+    # Each joined line, and whether a shell runs it: a comment in a code block does nothing. ~keep
+    lines: list[tuple[str, bool]] = field(default_factory=list)
 
 
 def expand(pattern: str, parts: dict[str, str]) -> str:
@@ -92,6 +114,9 @@ def load_guard(text: str, owner: str, extra: str = "") -> Guard:
         if set(entry) - {"scope"} != RULE_KEYS or not all(entry.values()) or scope not in SCOPES:
             msg = f"a rule needs {', '.join(sorted(RULE_KEYS))}, and a known scope: {entry.get('name')}"
             raise ValueError(msg)
+        if entry["action"] not in ACTIONS or (entry["action"] == "strip") != (scope == "text"):
+            msg = f"unknown action, or a scope that does not fit it, in the rule: {entry['name']}"
+            raise ValueError(msg)
         try:
             pattern = re.compile(expand(entry["pattern"], data.get("parts", {})))
         except (KeyError, RecursionError, re.error) as error:
@@ -100,7 +125,7 @@ def load_guard(text: str, owner: str, extra: str = "") -> Guard:
         if pattern.groups:
             msg = f"write each group as (?:...) in the rule: {entry['name']}"
             raise ValueError(msg)
-        rules.append(Rule(entry["name"], pattern, scope, entry["catch"], entry["leave"]))
+        rules.append(Rule(entry["name"], entry["action"], pattern, scope, entry["catch"], entry["leave"]))
     allowed, settings = data.get("allowed", []), data.get("settings", [])
     if not rules or not allowed or not all(allowed):
         msg = "no rules or no allowed addresses"
@@ -143,25 +168,36 @@ def plain(line: str) -> str:
 
 def rendered(body: str) -> str:
     """About the text that a reader copies and a shell sees: no inline markup, entities, empty quotes or escapes."""
-    text = _INLINE_TAG.sub("", re.sub(r"<!--[^\n]{0,200}?-->", "", body, flags=re.IGNORECASE))
-    text = re.sub(r"(?<=\w)\\(?=\w)", "", html.unescape(text))
+    return "\n".join(map(_rendered_line, body.split("\n")))
+
+
+def _rendered_line(line: str) -> str:
+    line = _INLINE_TAG.sub("", re.sub(r"<!--.{0,200}?-->", "", line, flags=re.IGNORECASE))
+    # An entity can be a line break. The number of lines stays, because a match is removed by its line numbers. ~keep
+    line = re.sub(r"(?<=\w)\\(?=\w)", "", html.unescape(line).replace("\n", " "))
     # A shell reads `c''url` and `'s'h` as one word. ~keep
-    return re.sub(r"(?<=\w)([\"'])(\w*)\1|([\"'])(\w+)\3(?=\w)", r"\2\4", text)
+    return re.sub(r"(?<=\w)([\"'])(\w*)\1|([\"'])(\w+)\3(?=\w)", r"\2\4", line)
 
 
-def lines(body: str) -> Iterator[tuple[str, int]]:
-    """Each line, and the number of its code block. The number is 0 for a comment and for a line outside a block."""
-    fence, block, carry = "", 0, ""
-    for raw in re.sub(r"[ \t]+", " ", body.replace("\r", "")).lower().split("\n"):
+def units(body: str) -> Iterator[Unit]:
+    """The code blocks of the text, and each line outside them, in lower case with single spaces."""
+    fence, carry, unit = "", "", None
+    for number, line in enumerate(re.sub(r"[ \t]+", " ", body.replace("\r", "")).lower().split("\n")):
         # A code block in a quote. ~keep
-        raw = re.sub(r"^( ?>)+", "", raw)
+        raw = re.sub(r"^( ?>)+", "", line)
         mark = _FENCE.match(raw)
         if mark and not fence:
-            fence, block = mark.group(1), block + 1
+            if unit:
+                unit.lines.append((carry, True))
+                yield unit
+            fence, carry, unit = mark.group(1), "", Unit(number, number)
             continue
+        unit = unit or Unit(number, number)
+        unit.last = number
         if fence and mark and mark.group(1).startswith(fence) and not raw[mark.end() :].strip():
-            yield carry, block
-            fence, carry = "", ""
+            unit.lines.append((carry, True))
+            yield unit
+            fence, carry, unit = "", "", None
             continue
         comment = raw.lstrip().startswith("#")
         # A shell reads on after a "\" or "|" at the end of a line. Outside a code block, "| a |" is a table row. ~keep
@@ -169,41 +205,106 @@ def lines(body: str) -> Iterator[tuple[str, int]]:
         if not comment and not table and re.search(r"(\\|\|) ?$", raw):
             carry += re.sub(r"\\ ?$", " ", raw)
             continue
-        yield carry + raw, block if fence and not comment else 0
+        unit.lines.append((carry + raw, not (fence and comment)))
         carry = ""
-    yield carry, block if fence else 0
+        if not fence:
+            yield unit
+            unit = None
+    if unit:
+        unit.lines.append((carry, True))
+        yield unit
 
 
-def judge(body: str, guard: Guard) -> str | None:
-    """The name of the first rule that matches the text as it is, or None."""
+def matches(body: str, guard: Guard, *actions: str) -> Iterator[tuple[Rule, Unit]]:
+    """Each rule of these actions that matches a part of the text, as written or as rendered."""
 
     def mark(m: re.Match[str]) -> str:
         return " <install> " if is_allowed(m.group("address"), guard.allowed) else m.group(0)
 
-    texts: dict[str, list[str]] = {"line": [], "block": []}
-    blocks: dict[int, list[str]] = {}
-    for line, block in lines(body):
-        # As written: a shell runs the `true` in "0123`true`4567" and leaves another address. ~keep
-        for command in guard.installs:
-            line = command.sub(mark, line)
-        text = plain(line)
-        texts["line"].append(text)
-        if block:
-            blocks.setdefault(block, []).append(text)
-        else:
-            texts["block"].append(text)
-    texts["block"] += ["\n".join(block) for block in blocks.values()]
-    return next((r.name for r in guard.rules if any(map(r.pattern.search, texts[r.scope]))), None)
+    rules = [rule for rule in guard.rules if rule.action in actions and rule.scope != "text"]
+    for text in (body, rendered(body)):
+        for unit in units(text):
+            seen = []
+            for line, runs in unit.lines:
+                # As written: a shell runs the `true` in "0123`true`4567" and leaves another address. ~keep
+                for command in guard.installs:
+                    line = command.sub(mark, line)
+                seen.append((plain(line), runs))
+            texts = {"line": [line for line, _ in seen], "block": ["\n".join(line for line, runs in seen if runs)]}
+            yield from ((rule, unit) for rule in rules if any(map(rule.pattern.search, texts[rule.scope])))
 
 
-def verdict(body: str, guard: Guard) -> str | None:
-    """The name of the first rule that matches the text as written or as rendered, or None."""
-    return judge(body, guard) or judge(rendered(body), guard)
+def verdict(body: str, guard: Guard, *actions: str) -> str | None:
+    """The name of the first rule that matches the text, or None. Without actions, every rule counts."""
+    hidden = [r.name for r in guard.rules if r.scope == "text" and (not actions or r.action in actions)]
+    if hidden and strip(body, guard) != body:
+        return hidden[0]
+    return next((rule.name for rule, _ in matches(body, guard, *(actions or ACTIONS))), None)
 
 
-def gh(*args: str, check: bool = True) -> str:
-    """Runs `gh` and returns stdout."""
-    return subprocess.run(["gh", *args], check=check, capture_output=True, text=True).stdout
+def strip(text: str, guard: Guard) -> str:
+    """The text without what the `strip` rules match."""
+    before = None
+    # What stands around a removed part can match when it comes together. ~keep
+    while text != before:
+        before = text
+        for rule in guard.rules:
+            if rule.action == "strip":
+                text = rule.pattern.sub("", text)
+    return text
+
+
+def fetched(text: str) -> set[str]:
+    """The addresses that the commands in the text name, without the scheme."""
+    return {(m.group(1) or m.group(2)).rstrip(".:!?/") for m in _FETCHED.finditer(text)}
+
+
+def words(text: str) -> set[str]:
+    return {word.rpartition("://")[2].rstrip(".:!?/") for word in _WORD_ENDS.split(text)}
+
+
+def related(body: str, gone: set[int], allowed: list[re.Pattern[str]]) -> set[int]:
+    """The lines of `gone`, and each line that sets a variable they read or names an address they fetch."""
+    raw = body.lower().split("\n")
+    # The names of variables have a "$" here, so that a word in a sentence is not one. ~keep
+    setters: dict[str, set[int]] = {}
+    for unit in units(body):
+        span = range(unit.first, unit.last + 1)
+        for number in span:
+            for name in [*(f"${v}" for v in _SETS.findall(raw[number])), *words(raw[number])]:
+                setters.setdefault(name, set()).update(span)
+    gone, queue = set(gone), sorted(gone)
+    while queue:
+        line = raw[queue.pop()]
+        reads = {f"${v}" for v in _READS.findall(line)}
+        for name in reads | {a for a in fetched(line) if not is_allowed(a, allowed)}:
+            new = setters.pop(name, set()) - gone
+            gone |= new
+            queue += new
+    return gone
+
+
+def clean(body: str, guard: Guard) -> str:
+    """The text of a comment without its commands and its hidden characters. A note says what went."""
+    note = NOTE.format("comment")
+    text = strip(body, guard)
+    if text != body:
+        text = STRIPPED.format("comment") + "\n\n" + text
+    gone = {n for _, unit in matches(text, guard, "replace") for n in range(unit.first, unit.last + 1)}
+    if gone:
+        gone = related(text, gone, guard.allowed)
+        kept = [f"\n{note}\n" if n == min(gone) else line for n, line in enumerate(text.split("\n"))]
+        text = "\n".join(line for n, line in enumerate(kept) if n not in gone or n == min(gone)).strip("\n")
+    # What is left can still match, or be too long with the note. ~keep
+    changed_badly = text != body and (len(text) > MAX_TEXT or verdict(text, guard, "replace"))
+    return note if changed_badly else text
+
+
+def gh(*args: str, data: dict[str, Any] | None = None, check: bool = True) -> str:
+    """Runs `gh` and returns stdout. The data goes through stdin: a long text does not fit in an argument."""
+    more = [] if data is None else ["--input", "-"]
+    text = None if data is None else json.dumps(data)
+    return subprocess.run(["gh", *args, *more], check=check, capture_output=True, text=True, input=text).stdout
 
 
 def has_write_access(repo: str, login: str) -> bool:
@@ -217,44 +318,20 @@ def has_write_access(repo: str, login: str) -> bool:
     return permission.strip() in TRUSTED_PERMISSIONS
 
 
-def notes(repo: str, number: str) -> list[int]:
-    """The ids of the notes on the issue, oldest first."""
-    path = f"repos/{repo}/issues/{number}/comments?per_page=100"
-    return sorted(int(i) for i in gh("api", "--paginate", path, "--jq", NOTES).split())
+def add_label(repo: str, number: str) -> None:
+    # The documentation does not say what happens to a label that does not exist, so it is made first. This fails when
+    # the label is there. ~keep
+    data = {"name": LABEL, "color": "d93f0b", "description": "A person must look at a comment"}
+    gh("api", "-X", "POST", f"repos/{repo}/labels", data=data, check=False)
+    gh("api", "-X", "POST", f"repos/{repo}/issues/{number}/labels", data={"labels": [LABEL]})
 
 
-def note(author: str, reason: str, kind: str) -> str:
-    what = "A comment" if kind == "comment" else "This issue's text"
-    return (
-        f"{MARKER}\n"
-        f"**Don't run commands from comments.** {what} from `{author}` was removed automatically: it {reason}. "
-        "That is how malware is spread on GitHub, usually as a fix for the bug being reported.\n\n"
-        "Maintainers never ask you to paste a command that downloads and runs a script. "
-        "The only install commands for this project are the ones in its README.\n\n"
-        "If you ran it, treat the machine as compromised: from another device, change your passwords and "
-        "revoke your tokens, SSH keys and API keys.\n\n"
-        f"`{author}`, if this was a mistake, write again without the command. "
-        "Maintainers: report the account to GitHub if it was not."
-    )
-
-
-def remove_comment(repo: str, number: str, comment_id: int, text: str) -> None:
-    gh("api", "-X", "DELETE", f"repos/{repo}/issues/comments/{comment_id}")
-    # One note for each issue, however many comments a spam run leaves. ~keep
-    if notes(repo, number):
-        return
-    gh("api", "-X", "POST", f"repos/{repo}/issues/{number}/comments", "-f", f"body={text}")
-    # Two jobs can both find no note and both write one. Each keeps the oldest. ~keep
-    for extra in notes(repo, number)[1:]:
-        gh("api", "-X", "DELETE", f"repos/{repo}/issues/comments/{extra}", check=False)
-
-
-def close_issue(repo: str, number: str, text: str, *, bad_title: bool) -> None:
-    fields = ["-f", f"body={text}", "-f", "state=closed", "-f", "state_reason=not_planned"]
+def close_issue(repo: str, number: str, *, bad_title: bool) -> None:
+    data = {"body": NOTE.format("issue"), "state": "closed", "state_reason": "not_planned"}
     if bad_title:
-        fields += ["-f", "title=Removed by Comment guard"]
-    gh("api", "-X", "PATCH", f"repos/{repo}/issues/{number}", *fields)
-    gh("api", "-X", "PUT", f"repos/{repo}/issues/{number}/lock", "-f", "lock_reason=spam")
+        data["title"] = "Removed"
+    gh("api", "-X", "PATCH", f"repos/{repo}/issues/{number}", data=data)
+    gh("api", "-X", "PUT", f"repos/{repo}/issues/{number}/lock", data={"lock_reason": "spam"})
 
 
 def main() -> None:
@@ -278,16 +355,26 @@ def main() -> None:
         if "HTTP 404" in error.stderr:
             return
         raise
-    title = now.get("title") or ""
-    reason = verdict(f"{title}\n{now.get('body') or ''}", guard)
-    if not reason or has_write_access(repo, author):
+    title, body = now.get("title") or "", now.get("body") or ""
+    clean_title = strip(title, guard)
+    text = clean(body, guard) if comment else strip(body, guard)
+    link = comment and verdict(text, guard, "label")
+    command = not comment and verdict(f"{clean_title}\n{text}", guard, "replace")
+    changed = (clean_title, text) != (title, body)
+    if not (changed or link or command) or has_write_access(repo, author):
         return
-    print(f"{kind} by {author} on #{number}: {reason}")
-    text = note(author, reason, kind)
-    if comment:
-        remove_comment(repo, number, comment["id"], text)
-    else:
-        close_issue(repo, number, text, bad_title=bool(verdict(title, guard)))
+    # The log is public, so it names no rule and no text. ~keep
+    print(f"Acted on: {kind} on #{number}")
+    if command:
+        close_issue(repo, number, bad_title=bool(verdict(clean_title, guard, "replace")))
+    elif changed and comment:
+        gh("api", "-X", "PATCH", f"repos/{repo}/{path}", data={"body": text})
+    elif changed:
+        text = STRIPPED.format("issue") + f"\n\n{text}"
+        data = {"title": clean_title or "Removed", "body": text[:MAX_TEXT]}
+        gh("api", "-X", "PATCH", f"repos/{repo}/{path}", data=data)
+    if link:
+        add_label(repo, number)
 
 
 if __name__ == "__main__":

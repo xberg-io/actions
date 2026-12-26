@@ -155,7 +155,7 @@ not step outputs: a composite action propagates only the outputs it declares, so
 
 | Action                                       | Description                                                                        |
 | -------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [`guard-comments`](guard-comments/README.md) | Remove a comment or an issue that tells the reader to download a script and run it |
+| [`guard-comments`](guard-comments/README.md) | Take out a command that tells the reader of an issue to download and run a script  |
 
 ## Reusable Workflows
 
