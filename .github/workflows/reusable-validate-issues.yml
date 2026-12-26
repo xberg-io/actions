@@ -82,7 +82,7 @@ jobs:
             'No action is required from you — a maintainer will handle this.')
 
           existing_comment_id=$(gh api "repos/$REPO/issues/$ISSUE_NUMBER/comments" \
-            --jq '[.[] | select(.body | contains("<!-- xberg-title-convention -->"))][0].id // empty' || true)
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- xberg-title-convention -->")))][0].id // empty' || true)
 
           if [ -n "$existing_comment_id" ]; then
             gh api "repos/$REPO/issues/comments/$existing_comment_id" -X PATCH -f body="$body" >/dev/null \

@@ -206,7 +206,9 @@ jobs:
           set -euo pipefail
           git fetch --depth=1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null || true
           git push --force-with-lease="refs/heads/$BRANCH" origin "HEAD:refs/heads/$BRANCH"
-          open=$(gh pr list --head "$BRANCH" --base "$DEFAULT_BRANCH" --state open --json number --jq '.[0].number')
+          # ~keep Only a pull request of this repository is refreshed.
+          open=$(gh pr list --head "$BRANCH" --base "$DEFAULT_BRANCH" --state open --limit 1000 \
+            --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           if [ -n "$open" ]; then
             echo "Refreshed pull request #$open."
           else
