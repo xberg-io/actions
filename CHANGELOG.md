@@ -4,6 +4,8 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.58.0] - 2026-12-27
+
 ### Added
 
 - `guard-comments`: takes the command out of a comment that tells the reader to download a script and run it, and keeps
