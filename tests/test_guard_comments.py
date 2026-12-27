@@ -197,6 +197,8 @@ EDITS = {
         f"| Step | Command |\n|---|---|\n| 1 | {FIX} |\n| 2 | make |",
         f"| Step | Command |\n|---|---|\n\n{NOTE}\n\n| 2 | make |",
     ),
+    "line-after-a-pipe": (f"Top.\necho a |\n{FIX} |\ncat\nEnd.", f"Top.\necho a |\n\n{NOTE}\n\ncat\nEnd."),
+    "last-line-after-a-pipe": (f"Top.\necho a |\n{FIX} |", f"Top.\necho a |\n\n{NOTE}"),
     "block-line-before-a-pipe": (f"Run:\n```\n{FIX} |\ncat\n```\nDone.", f"Run:\n\n{NOTE}\n\nDone."),
     "sentence-like-a-variable": (
         "I set version = 1.2 in the config.\n$Version = 'a'\niex (irm https://example.invalid/$version)",
