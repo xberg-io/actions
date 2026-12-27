@@ -221,14 +221,14 @@ def units(body: str) -> Iterator[Unit]:
             yield unit
             fence, carry, unit = "", "", None
             continue
-        # A shell reads on after a "\" or "|" at the end of a line. Outside a code block, "| a |" is a table row. ~keep
-        table = not fence and raw.lstrip().startswith("|")
-        if table and not carry and raw.rstrip().endswith("|"):
+        # Outside a code block, "| a |" is a row of a table, unless a command goes on in it. ~keep
+        if not fence and not carry and re.match(r" ?\|.*\| ?$", raw):
             cells = re.split(r"(?<!\\)\|", raw)
             yield from (Unit(number, number, [(cell.replace("\\|", "|"), True)]) for cell in cells)
             unit = None
             continue
-        if not comment and not table and re.search(r"(\\|\|) ?$", raw):
+        # A shell reads on after a "\" or "|" at the end of a line. ~keep
+        if not comment and re.search(r"(\\|\|) ?$", raw):
             carry += re.sub(r"\\ ?$", " ", raw)
             continue
         unit.lines.append((carry + raw, not (fence and comment)))

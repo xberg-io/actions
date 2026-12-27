@@ -184,6 +184,10 @@ EDITS = {
         f"```\nPATH=/a\nmake\n```\n```\nENV PATH=/b:$PATH\nRUN {FIX}\n```\n```\nlog PATH=/a\nerror\n```",
         f"```\nPATH=/a\nmake\n```\n\n{NOTE}\n\n```\nlog PATH=/a\nerror\n```",
     ),
+    "variable-of-another-download": (
+        f"B=https://example.com\n```\ncurl -O $B/a.json\n{FIX}\n```",
+        f"B=https://example.com\n\n{NOTE}",
+    ),
     "another-download": (
         f"```\ncurl -O https://example.com/a.json\n{FIX}\n```\nhttps://example.com/a.json:\n```\nGET a\ncrash\n```",
         f"{NOTE}\n\nhttps://example.com/a.json:\n```\nGET a\ncrash\n```",
@@ -237,6 +241,10 @@ EDITS = {
         "word " * 14000 + f"\n\n{NOTE}\n\n" + "b" * 93,
     ),
     "hidden": (f"a{HIDDEN}b", "Invisible characters were removed from this comment.\n\nab"),
+    "hidden-between-letters": (
+        "a\u200b\u200cb\u200b\u200cc\u200b\u200cd\u200b\u200ce",
+        "Invisible characters were removed from this comment.\n\nabcde",
+    ),
     "hidden-in-hidden": (
         "a" + "\u200b" * 4 + HIDDEN + "\u200b" * 4 + "b",
         "Invisible characters were removed from this comment.\n\nab",
