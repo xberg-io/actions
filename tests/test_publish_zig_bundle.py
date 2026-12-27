@@ -1,5 +1,6 @@
 import os
 import subprocess
+import tarfile
 from pathlib import Path
 
 import yaml
@@ -27,7 +28,9 @@ def _package(tmp_path):
     ):
         (natives / rid).mkdir()
         (natives / rid / library).write_bytes(b"platform-library")
-    (natives / "linux-x64" / "libsample_runtime.so.1").write_bytes(b"versioned-runtime-library")
+    linux_x64 = natives / "linux-x64"
+    (linux_x64 / "libsample_runtime.so.1.2.3").write_bytes(b"versioned-runtime-library")
+    (linux_x64 / "libsample_runtime.so.1").symlink_to("libsample_runtime.so.1.2.3")
     (natives / "win-x64").mkdir()
     (natives / "win-x64" / "sample_ffi.dll").write_bytes(b"shared-library")
     (natives / "win-x64" / "sample_ffi.lib").write_bytes(b"import-or-static-library")
@@ -78,9 +81,23 @@ def test_should_preserve_libraries_for_every_supported_target(tmp_path):
     assert observed == {
         "x86_64-linux-gnu/libsample_ffi.so": b"platform-library",
         "x86_64-linux-gnu/libsample_runtime.so.1": b"versioned-runtime-library",
+        "x86_64-linux-gnu/libsample_runtime.so.1.2.3": b"versioned-runtime-library",
         "aarch64-linux-gnu/libsample_ffi.so": b"platform-library",
         "aarch64-darwin/libsample_ffi.dylib": b"platform-library",
         "x86_64-darwin/libsample_ffi.dylib": b"platform-library",
         "x86_64-windows-msvc/sample_ffi.dll": b"shared-library",
         "x86_64-windows-msvc/sample_ffi.lib": b"import-or-static-library",
     }
+
+
+def test_should_archive_linux_soname_symlink_as_library_bytes(tmp_path):
+    _package(tmp_path)
+    with tarfile.open(tmp_path / "sample-v1.0.0.tar.gz") as archive:
+        members = {member.name.removeprefix("./"): member for member in archive.getmembers()}
+        for name in ("libsample_runtime.so.1", "libsample_runtime.so.1.2.3"):
+            member = members[f"lib/x86_64-linux-gnu/{name}"]
+            assert member.isfile()
+            library = archive.extractfile(member)
+            assert library is not None
+            with library:
+                assert library.read() == b"versioned-runtime-library"

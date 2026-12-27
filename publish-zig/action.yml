@@ -323,9 +323,11 @@ runs:
             dst_dir="$WORKING_DIR/lib/$libdir"
             mkdir -p "$dst_dir"
             # Copy shared/static libraries only — headers go in include/ shared.
-            find "$src_dir" -maxdepth 1 -type f \
+            # Materialize library symlinks under their original names because the
+            # tarball includes regular files only.
+            find -L "$src_dir" -maxdepth 1 -type f \
               \( -name '*.so' -o -name '*.so.*' -o -name '*.dylib' -o -name '*.dll' -o -name '*.a' -o -name '*.lib' \) \
-              -exec cp {} "$dst_dir/" \;
+              -exec cp -L {} "$dst_dir/" \;
             if compgen -G "$dst_dir/*" > /dev/null; then
               bundled_any=1
               echo "Bundled $rid -> lib/$libdir:"
