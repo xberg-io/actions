@@ -22,7 +22,7 @@ def run_title_step(tmp_path):
     gh.write_text(
         '#!/usr/bin/env bash\nprintf "%s\\0" "$*" >> "$GH_CALLS"\n'
         'if [ "$GH_FAIL" = yes ]; then echo "HTTP 403: Resource not accessible" >&2; exit 1; fi\n'
-        'if [ "$1" = api ] && [ "$3" = --jq ]; then printf "%s" "$GH_COMMENT_ID"; fi\n'
+        'if [ "$1" = api ] && [[ " $* " == *" --jq "* ]]; then printf "%s" "$GH_COMMENT_ID"; fi\n'
     )
     gh.chmod(0o755)
 
@@ -96,14 +96,14 @@ def test_invalid_trusted_titles_fail_without_github_calls(run_title_step, title,
 
 
 @pytest.mark.parametrize("association", ["CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "NONE"])
-@pytest.mark.parametrize("fail,comment_id", [(False, ""), (False, "42"), (True, "")])
+@pytest.mark.parametrize("fail,comment_id", [(False, ""), (False, "42"), (False, "42\n43"), (True, "")])
 def test_invalid_outside_titles_get_best_effort_guidance(run_title_step, association, fail, comment_id):
     result, calls = run_title_step("add feature", association, fail=fail, comment_id=comment_id)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "::warning::PR title does not follow conventional format" in result.stdout
     assert len(calls) == 4
     assert calls[0].startswith("label create needs-triage ")
-    assert calls[1].startswith("api repos/example/project/issues/1/comments --jq ")
+    assert calls[1].startswith("api repos/example/project/issues/1/comments --paginate --jq ")
     assert calls[2].startswith("api repos/example/project/issues/comments/42 -X PATCH" if comment_id else "pr comment ")
     assert "<!-- xberg-title-convention -->" in calls[2]
     assert calls[3] == "pr edit https://github.com/example/project/pull/1 --add-label needs-triage"

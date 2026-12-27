@@ -206,9 +206,9 @@ jobs:
           set -euo pipefail
           git fetch --depth=1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null || true
           git push --force-with-lease="refs/heads/$BRANCH" origin "HEAD:refs/heads/$BRANCH"
-          # ~keep Only a pull request of this repository is refreshed.
-          open=$(gh pr list --head "$BRANCH" --base "$DEFAULT_BRANCH" --state open --limit 1000 \
-            --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+          # ~keep The owner in `head` leaves out the pull requests of forks. gh encodes each field for the query.
+          open=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open \
+            -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" -f base="$DEFAULT_BRANCH" --jq '.[0].number // empty')
           if [ -n "$open" ]; then
             echo "Refreshed pull request #$open."
           else

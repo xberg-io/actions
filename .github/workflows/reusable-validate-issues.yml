@@ -49,7 +49,9 @@ jobs:
               echo "  feat: add streaming output mode to MCP server"
               echo "  docs: explain caching invalidation rules"
               echo ""
-              echo "Got: $ISSUE_TITLE"
+              # ~keep The title is printed as text, on one line. The runner reads `##[` anywhere in a line.
+              title=${ISSUE_TITLE//'##['/'## ['}
+              printf 'Got: %s\n' "${title//$'\r'/ }"
               exit 1
               ;;
           esac
@@ -81,8 +83,10 @@ jobs:
             '' \
             'No action is required from you — a maintainer will handle this.')
 
-          existing_comment_id=$(gh api "repos/$REPO/issues/$ISSUE_NUMBER/comments" \
-            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- xberg-title-convention -->")))][0].id // empty' || true)
+          # ~keep gh runs the filter once for each page, so more than one id can come back.
+          existing_comment_id=$(gh api "repos/$REPO/issues/$ISSUE_NUMBER/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- xberg-title-convention -->"))) | .id' || true)
+          existing_comment_id=${existing_comment_id%%$'\n'*}
 
           if [ -n "$existing_comment_id" ]; then
             gh api "repos/$REPO/issues/comments/$existing_comment_id" -X PATCH -f body="$body" >/dev/null \

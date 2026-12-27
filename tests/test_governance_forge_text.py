@@ -52,17 +52,27 @@ _TITLE_STEPS = [
 
 @pytest.mark.parametrize("workflow,job,step,prefix,noun", _TITLE_STEPS)
 @pytest.mark.parametrize(
-    "comments,patched",
+    "pages,patched",
     [
-        ([_comment(7, "someone")], None),
-        ([_comment(7, "someone"), _comment(42, "github-actions[bot]")], 42),
+        pytest.param([[_comment(7, "someone")]], None, id="other-only"),
+        pytest.param([[_comment(7, "someone"), _comment(42, "github-actions[bot]")]], 42, id="own-on-page-1"),
+        pytest.param([[_comment(7, "someone")], [_comment(42, "github-actions[bot]")]], 42, id="own-on-page-2"),
+        pytest.param([[_comment(n, "github-actions[bot]")] for n in (42, 43)], 42, id="own-on-both-pages"),
     ],
 )
 def test_title_check_updates_only_a_comment_of_the_actions_bot(
-    tmp_path, workflow, job, step, prefix, noun, comments, patched
+    tmp_path, workflow, job, step, prefix, noun, pages, patched
 ):
-    (tmp_path / "comments.json").write_text(json.dumps(comments))
-    env = _stub_gh(tmp_path, f'if [ "$1" = api ] && [ "$3" = --jq ]; then jq -r "$4" "{tmp_path}/comments.json"; fi')
+    for number, comments in enumerate(pages, start=1):
+        (tmp_path / f"page-{number}.json").write_text(json.dumps(comments))
+    # ~keep As gh does: the filter runs once for each page, and without --paginate only the first page is read.
+    env = _stub_gh(
+        tmp_path,
+        "pages=1 filter=\n"
+        'for argument in "$@"; do if [ "$argument" = --paginate ]; then pages="*"; fi; done\n'
+        'while [ $# -gt 0 ]; do if [ "$1" = --jq ]; then filter=$2; fi; shift; done\n'
+        f'if [ -n "$filter" ]; then for page in "{tmp_path}"/page-$pages.json; do jq -r "$filter" "$page"; done; fi',
+    )
     env |= {
         f"{prefix}_TITLE": "add feature",
         f"{prefix}_URL": "https://github.com/example/project/1",
@@ -79,6 +89,30 @@ def test_title_check_updates_only_a_comment_of_the_actions_bot(
     assert len(writes) == 1
     update = f"api repos/example/project/issues/comments/{patched} -X PATCH"
     assert writes[0].startswith(f"{noun} comment " if patched is None else update)
+
+
+@pytest.mark.parametrize("workflow,job,step,prefix,noun", _TITLE_STEPS)
+@pytest.mark.parametrize(
+    "title,printed",
+    [
+        ("add ##[add-mask]feature", "Got: add ## [add-mask]feature"),
+        ("add\r::add-mask::feature", "Got: add ::add-mask::feature"),
+    ],
+)
+def test_title_check_prints_a_refused_title_as_text_on_one_line(
+    tmp_path, workflow, job, step, prefix, noun, title, printed
+):
+    env = {
+        f"{prefix}_TITLE": title,
+        f"{prefix}_URL": f"https://github.com/example/project/{noun}/1",
+        "AUTHOR_ASSOCIATION": "MEMBER",
+        "GITHUB_OUTPUT": str(tmp_path / "output"),
+    }
+
+    result = _run(_script(workflow, job, step), tmp_path, env)
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert result.stdout.splitlines()[-2:] == ["", printed]
 
 
 def test_commit_check_prints_each_subject_as_text_on_one_line(tmp_path):
@@ -124,33 +158,42 @@ def test_commit_check_prints_each_subject_as_text_on_one_line(tmp_path):
     assert listed.splitlines() == ["", *reversed(printed)]
 
 
+def _pull(number: int, owner: str, base: str) -> dict:
+    return {"number": number, "head": f"{owner}:ci/actions-bump", "base": base}
+
+
+@pytest.mark.parametrize("base", ["main", "release/1.x+a&b#c"])
 @pytest.mark.parametrize(
-    "forks,opens",
+    "owners,opens",
     [
-        pytest.param([True], True, id="fork-only"),
-        pytest.param([True, False], False, id="fork-and-own"),
-        pytest.param([True] * 30 + [False], False, id="own-after-30-forks"),
+        pytest.param(["someone"], True, id="fork-only"),
+        pytest.param(["someone", "example"], False, id="fork-and-own"),
+        pytest.param(["someone"] * 1000 + ["example"], False, id="own-after-1000-forks"),
     ],
 )
-def test_bump_takes_no_pull_request_of_a_fork_for_its_own(tmp_path, forks, opens):
-    pulls = [{"number": number, "isCrossRepository": fork} for number, fork in enumerate(forks, start=1)]
+def test_bump_takes_no_pull_request_of_a_fork_for_its_own(tmp_path, base, owners, opens):
+    pulls = [_pull(number, owner, base) for number, owner in enumerate(owners, start=1)]
     (tmp_path / "pulls.json").write_text(json.dumps(pulls))
-    # ~keep Without --limit, gh lists 30 pull requests.
+    # ~keep As GitHub does: the server filters by the fields of the query and then gives one page of 30.
     env = _stub_gh(
         tmp_path,
-        'if [ "$2" = list ]; then\n'
-        "  limit=30\n"
+        'if [ "$1" = api ] && [ "$2 $3" = "--method GET" ]; then\n'
         "  while [ $# -gt 0 ]; do\n"
-        '    case "$1" in --limit) limit=$2 ;; --jq) filter=$2 ;; esac\n'
+        '    case "$1" in\n'
+        '      -f) case "$2" in head=*) head=${2#head=} ;; base=*) base=${2#base=} ;; esac ;;\n'
+        "      --jq) filter=$2 ;;\n"
+        "    esac\n"
         "    shift\n"
         "  done\n"
-        f'  jq ".[:$limit]" "{tmp_path}/pulls.json" | jq -r "$filter"\n'
+        '  jq --arg head "$head" --arg base "$base" \'[.[] | select(.head == $head and .base == $base)][:30]\' '
+        f'"{tmp_path}/pulls.json" | jq -r "$filter"\n'
         "fi",
     )
     git = tmp_path / "git"
     git.write_text("#!/usr/bin/env bash\n")
     git.chmod(0o755)
-    env |= {"BRANCH": "ci/actions-bump", "DEFAULT_BRANCH": "main", "COMMIT_MESSAGE": "ci: bump"}
+    env |= {"BRANCH": "ci/actions-bump", "DEFAULT_BRANCH": base, "COMMIT_MESSAGE": "ci: bump"}
+    env |= {"GITHUB_REPOSITORY": "example/project", "GITHUB_REPOSITORY_OWNER": "example"}
     script = _script("reusable-actions-bump.yml", "bump", "Open or refresh the pull request")
 
     result = _run(script, tmp_path, env)
@@ -158,4 +201,4 @@ def test_bump_takes_no_pull_request_of_a_fork_for_its_own(tmp_path, forks, opens
     assert result.returncode == 0, result.stdout + result.stderr
     assert any(call.startswith("pr create ") for call in _calls(tmp_path)) is opens
     if not opens:
-        assert f"Refreshed pull request #{len(forks)}." in result.stdout
+        assert f"Refreshed pull request #{len(owners)}." in result.stdout
