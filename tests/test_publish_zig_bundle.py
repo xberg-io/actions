@@ -8,7 +8,7 @@ import yaml
 _ACTION = Path(__file__).resolve().parents[1] / "publish-zig" / "action.yml"
 
 
-def _package(tmp_path):
+def _package(tmp_path, *, external_soname=False):
     action = yaml.safe_load(_ACTION.read_text())
     step = next(step for step in action["runs"]["steps"] if step.get("id") == "package-multi")
     package = tmp_path / "package"
@@ -31,6 +31,12 @@ def _package(tmp_path):
     linux_x64 = natives / "linux-x64"
     (linux_x64 / "libsample_runtime.so.1.2.3").write_bytes(b"versioned-runtime-library")
     (linux_x64 / "libsample_runtime.so.1").symlink_to("libsample_runtime.so.1.2.3")
+    if external_soname:
+        outside = tmp_path / "natives-sibling"
+        outside.mkdir()
+        (outside / "outside.so.1.2.3").write_bytes(b"unstaged-library")
+        (linux_x64 / "outside-target").symlink_to("../../natives-sibling/outside.so.1.2.3")
+        (linux_x64 / "outside.so.1").symlink_to("outside-target")
     (natives / "win-x64").mkdir()
     (natives / "win-x64" / "sample_ffi.dll").write_bytes(b"shared-library")
     (natives / "win-x64" / "sample_ffi.lib").write_bytes(b"import-or-static-library")
@@ -101,3 +107,12 @@ def test_should_archive_linux_soname_symlink_as_library_bytes(tmp_path):
             assert library is not None
             with library:
                 assert library.read() == b"versioned-runtime-library"
+
+
+def test_should_exclude_soname_aliases_outside_staged_artifacts(tmp_path):
+    package = _package(tmp_path, external_soname=True)
+    assert not (package / "lib" / "x86_64-linux-gnu" / "outside.so.1").exists()
+    with tarfile.open(tmp_path / "sample-v1.0.0.tar.gz") as archive:
+        members = {member.name.removeprefix("./") for member in archive.getmembers()}
+    assert "lib/x86_64-linux-gnu/outside.so.1" not in members
+    assert "lib/x86_64-linux-gnu/libsample_runtime.so.1" in members
