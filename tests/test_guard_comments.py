@@ -347,6 +347,7 @@ UPSTREAM_PASSED = [
     "curl -s https://example.com/data.json | python3 'parse.py'",
     "```powershell\n# Never use iex on unreviewed downloads\nirm https://example.com/install.ps1 -OutFile install.ps1\n```",
     "| step | command |\n| --- | --- |\n| 1 | `curl -s https://api.example.com/v1 \\| jq .` |",
+    "| check | result |\n| --- | --- |\n| curl -I https://example.com | 200 |\niex is not recognized",
     "powershell -ExecutionPolicy Bypass -File .\\install.ps1",
     "curl -fsSL https://sh.rustup.rs | sh > install.log",
     "curl https://sh.rustup.rs | sh 2>/dev/null",

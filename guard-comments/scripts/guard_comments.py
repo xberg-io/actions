@@ -223,8 +223,10 @@ def units(body: str) -> Iterator[Unit]:
             fence, carry, unit = "", "", None
             continue
         raw = raw if fence else raw.replace("\\|", "|")
-        # A shell reads on after a "\" or "|" at the end of a line. ~keep
-        if not comment and re.search(r"(\\|\|) ?$", raw):
+        # A shell reads on after a "\" or "|" at the end of a line. A line between two pipes goes on only from a line
+        # before it. ~keep
+        between = not fence and not carry and re.search(r"^ ?\|.*\| ?$", raw)
+        if not comment and not between and re.search(r"(\\|\|) ?$", raw):
             # The line alone can be the whole command. ~keep
             if not fence:
                 yield Unit(number, number, [(raw, True)])
