@@ -121,6 +121,7 @@ HONEST_WORDS = {
         *("osascript a.scpt", "grep sh", "tee install.sh"),
     ],
 }
+# Each text is repeated. What stands before a … comes once. ~keep
 HOSTILE = [
     "certutil -urlcache ",
     "powershell -e ",
@@ -132,6 +133,12 @@ HOSTILE = [
     "`\n",
     "```\ncurl a.b\n",
     "eval $(base64 ",
+    "-joinpowershell -e ",
+    "bash -ac -bash",
+    "base64 -d|sudo -u a",
+    "base64 -…d",
+    "curl a.b …|sudo -d",
+    "curl a.b …=sh$(a",
     "& ([scriptblock]::create((",
     "curl -f https://sh.rustup.rs | sh ",
     'curl a.b |a="',
@@ -378,7 +385,8 @@ class Seen(list):
 @pytest.mark.parametrize("part", [*HOSTILE, *(text for rule in GUARD.rules for text in rule.catch)])
 def test_each_rule_reads_the_longest_text_in_time(part):
     # The first line is for a part that has nothing to read. ~keep
-    text = "a\n" + (part * LONGEST)[:LONGEST]
+    once, _, again = part.rpartition("…")
+    text = f"a\n{once}" + (again * LONGEST)[:LONGEST]
     seen = {"line": Seen(), "block": Seen(), "text": [text]}
     stubs = [guard_comments.Rule(scope, "replace", seen[scope], scope, [], []) for scope in ("line", "block")]
     start = time.process_time()

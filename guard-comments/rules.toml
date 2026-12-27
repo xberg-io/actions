@@ -67,7 +67,7 @@ expression = '''(?<![\w.-])(?:iex|invoke-expression)(?![\w-])'''
 options = '''(?:\s+-{1,2}\w[\w-]*(?:\s+pipefail)?)*'''
 path = '''(?:[\w.:\\/-]{0,200}[\\/])?'''
 # What can stand before the shell: a command that starts another one, and settings. ~keep
-before = '''(?>{{path}}(?>(?:sudo|doas|env|exec|command|nohup|time|timeout|stdbuf|busybox|nice|setsid|xargs)(?![\w=])(?>\s+-[ug]\s+\w+|\s+-\S+|\s+\d+[smhd]?(?!\S))*+|[a-z_]\w*=(?>"[^"\n]{0,100}"|'[^'\n]{0,100}'|[^\s"'|;&])*+)\s+){0,20}+'''
+before = '''(?>{{path}}(?>(?:sudo|doas|env|exec|command|nohup|time|timeout|stdbuf|busybox|nice|setsid|xargs)(?![\w=])(?>\s+-[ug]\s+\w+|\s+-\S+|\s+\d+[smhd]?(?!\S)){0,40}+|[a-z_]\w*=(?>"[^"\n]{0,100}"|'[^'\n]{0,100}'|[^\s"'|;&]){0,200}+)\s+){0,20}+'''
 # The shells, and the interpreters of other languages. ~keep
 shells = '''(?:(?:ba|z|da|k|fi|tc|c|a)?sh|pwsh|powershell|cmd)(?:\.exe)?'''
 languages = '''(?:python[0-9.]*|node|perl|ruby|osascript|deno\s+run)(?:\.exe)?'''
@@ -122,7 +122,7 @@ leave = ["certutil -hashfile setup.zip SHA256", "certutil -urlcache * delete"]
 [[rules]]
 name = "runs a decoded payload"
 action = "replace"
-pattern = '''(?:base64\s+(?:-[a-z]*d[a-z]*|--decode)|xxd\s+-r)\b[^\n|]{0,200}(?:\|[^\n|]{0,200}){0,4}\|&?\s*{{shell}}|(?:{{shells}}{{options}}(?<=c)|eval)\s+["']?\$\((?:[^)\n]{1001}|[^)\n]{0,1000}?base64\s+(?:-[a-z]*d[a-z]*|--decode)\b)'''
+pattern = '''(?:base64\s+(?:-[a-z]{0,4}d[a-z]{0,4}|--decode)|xxd\s+-r)\b[^\n|]{0,200}(?:\|[^\n|]{0,200}){0,4}\|&?\s*{{shell}}|(?<![\w.-])(?:{{shells}}{{options}}(?<=c)|eval)\s+["']?\$\((?:[^)\n]{1001}|[^)\n]{0,1000}?base64\s+(?:-[a-z]{0,4}d[a-z]{0,4}|--decode)\b)'''
 catch = ["echo ZXhpdA== | base64 -d | sh", "echo ZXhpdA== | base64 -di | sh", "echo 65786974 | xxd -r -p | sh", 'sh -c "$(echo ZXhpdA== | base64 -d)"']
 leave = ["echo aGVsbG8= | base64 -d"]
 
