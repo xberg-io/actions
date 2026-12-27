@@ -2,11 +2,12 @@
 
 Check new and edited issues and issue comments, and take out a command that downloads a script and runs it.
 
-- The command in a comment is replaced with a short note. The rest of the comment stays.
+- The command in a comment is replaced with a short note. The rest of the comment stays, without a line that sets the
+  address of the command.
 - The text of an issue with such a command is replaced with the note. The issue is then closed and locked.
 - The issue gets the label `needs-check` when a person must look at a comment. The comment stays as it is.
 - Text that is hidden in invisible characters is removed.
-- People with write access and bots are left alone.
+- People with write access and bots are left alone. An edit by a person with write access starts nothing.
 
 ## Usage
 
@@ -38,6 +39,9 @@ jobs:
 ```
 
 The job checks out no code. Do not add a checkout step to it. The runner needs Python 3.11 or later.
+
+If the project has its own install command, add its address to `allowed-addresses` first. Without it, the action takes
+that command out of comments and closes issues that hold it.
 
 ## Inputs
 

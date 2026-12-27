@@ -35,10 +35,9 @@ ACTIONS = frozenset({"replace", "label", "strip"})
 RULE_KEYS = frozenset({"name", "action", "pattern", "catch", "leave"})
 LABEL = "needs-check"
 NOTE = "A command was removed from this {}."
-# GitHub takes a text of this length, and it holds some longer ones. ~keep
+SPAN_NOTE = "[command removed]"
 MAX_TEXT = 65536
 STRIPPED = "Invisible characters were removed from this {}."
-TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 TRUSTED_PERMISSIONS = frozenset({"admin", "maintain", "write"})
 
 # The whole of a genuine install command: a download straight into a shell, with nothing between them and nothing after. ~keep
@@ -60,16 +59,23 @@ INSTALL_COMMANDS = [
         _IEX + r" \"& \{\$\(" + _IRM + r"\)\} -runasadmin\"",
     )
 ]
-_FENCE = re.compile(r" ?(`{3,}|~{3,})")
+# Backticks with another backtick on the line are code in a line, not the start of a block. ~keep
+_FENCE = re.compile(r" ?(`{3,}+(?!.*`)|~{3,}+)")
 _EXTRA_ADDRESS = re.compile(r"https://([a-z0-9-]+\.)+[a-z]{2,}(/[a-z0-9._-]+)*/?")
-# What builds the address of a command: the variables that it reads, and the lines that set them. ~keep
+# The variables in the address of a download, and the lines that set them. ~keep
 _READS = re.compile(r"[$%]\{?(?:env:)?(\w+)")
 _SETS = re.compile(r"\b(\w++)[ \t]{0,9}\+?=(?!=)")
+_ARGUMENT = r"(?:\"[^\"\n]*\"|'[^'\n]*'|\((?:[^()\n]|\([^()\n]*\))*+\)|[^\s|;]+)"
+# The options that take a value which is not an address. ~keep
+_VALUED = r"--?(?:[a-z]*[acdehmotux]|headers|user-agent|user|header|data|output|cookie|proxy|proto)[ =]"
 _FETCHED = re.compile(
-    r"://([^\s\"'`()<>\[\]|,;]+)|\b(?:irm|iwr|invoke-\w+|curl|wget)\s+(?:-\S+\s+){0,20}+"
-    r"[\"']?([\w-]+\.[^\s\"'`()<>|,;]+)"
+    r"(?:\b(?:irm|iwr|invoke-(?:restmethod|webrequest)|curl|wget)(?:\.exe)?\s+"
+    r"(?:" + _VALUED + _ARGUMENT + r"\s+|-[\w-]+\s+(?:\d+\s+)?){0,20}+"
+    r"|\b(?:downloadstring|downloadfile|downloaddata|getstringasync)\s*)(" + _ARGUMENT + ")"
 )
-_WORD_ENDS = re.compile(r"[\s\"'`()<>\[\]|,;]+")
+_SPAN = re.compile(r"(?<!`)(`{1,3})(?!`)(.+?)(?<!`)\1(?!`)")
+# The letters in a run of hidden characters. Four of those characters count as letters. ~keep
+_LETTER = re.compile(r"[^\W\u115f\u1160\u3164\uffa0]")
 _INLINE_TAG = re.compile(r"</?(a|b|big|code|del|em|font|i|ins|kbd|mark|s|small|span|strong|sub|sup|tt|u|var)\b[^<>]*>")
 
 
@@ -163,7 +169,8 @@ def is_allowed(address: str, allowed: list[re.Pattern[str]]) -> bool:
 
 def plain(line: str) -> str:
     """Without the characters that break up a name: invisible ones, and the backtick or caret that escapes a letter."""
-    return re.sub(r"(?<=\w)[`^](?=\w)", "", re.sub(r"[\u200b-\u200f\u2060\ufeff\u00ad]", "", line))
+    line = re.sub(r"[\u00ad\u034f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]", "", line)
+    return re.sub(r"(?<=\w)[`^](?=\w)", "", line)
 
 
 def rendered(body: str) -> str:
@@ -173,6 +180,9 @@ def rendered(body: str) -> str:
 
 def _rendered_line(line: str) -> str:
     line = _INLINE_TAG.sub("", re.sub(r"<!--.{0,200}?-->", "", line, flags=re.IGNORECASE))
+    if line.lstrip(" >").startswith("|"):
+        # In a row of a table, this entity is a "|" in a cell. ~keep
+        line = re.sub(r"&#0*124;|&#x0*7c;|&(vert|verbar);", r"\\|", line, flags=re.IGNORECASE)
     # An entity can be a line break. The number of lines stays, because a match is removed by its line numbers. ~keep
     line = re.sub(r"(?<=\w)\\(?=\w)", "", html.unescape(line).replace("\n", " "))
     # A shell reads `c''url` and `'s'h` as one word. ~keep
@@ -181,10 +191,16 @@ def _rendered_line(line: str) -> str:
 
 def units(body: str) -> Iterator[Unit]:
     """The code blocks of the text, and each line outside them, in lower case with single spaces."""
-    fence, carry, unit = "", "", None
+    fence, carry, quote, unit = "", "", 0, None
     for number, line in enumerate(re.sub(r"[ \t]+", " ", body.replace("\r", "")).lower().split("\n")):
         # A code block in a quote. ~keep
         raw = re.sub(r"^( ?>)+", "", line)
+        depth = line[: len(line) - len(raw)].count(">")
+        # The end of a quote ends the block in it. ~keep
+        if fence and unit and depth < quote:
+            unit.lines.append((carry, True))
+            yield unit
+            fence, carry, unit = "", "", None
         blank, comment = not raw.strip(), raw.lstrip().startswith("#")
         # A shell skips empty lines and comments after a "|". ~keep
         waits = carry[-3:].rstrip().endswith("|")
@@ -195,7 +211,8 @@ def units(body: str) -> Iterator[Unit]:
             if unit:
                 unit.lines.append((carry, True))
                 yield unit
-            fence, carry, unit = mark.group(1), "", Unit(number, number)
+            # A reader of the source sees what stands after the fence. ~keep
+            fence, carry, quote, unit = mark.group(1), "", depth, Unit(number, number, [(raw[mark.end() :], True)])
             continue
         unit = unit or Unit(number, number)
         unit.last = number
@@ -206,6 +223,11 @@ def units(body: str) -> Iterator[Unit]:
             continue
         # A shell reads on after a "\" or "|" at the end of a line. Outside a code block, "| a |" is a table row. ~keep
         table = not fence and raw.lstrip().startswith("|")
+        if table and not carry and raw.rstrip().endswith("|"):
+            cells = re.split(r"(?<!\\)\|", raw)
+            yield from (Unit(number, number, [(cell.replace("\\|", "|"), True)]) for cell in cells)
+            unit = None
+            continue
         if not comment and not table and re.search(r"(\\|\|) ?$", raw):
             carry += re.sub(r"\\ ?$", " ", raw)
             continue
@@ -219,8 +241,8 @@ def units(body: str) -> Iterator[Unit]:
         yield unit
 
 
-def matches(body: str, guard: Guard, *actions: str) -> Iterator[tuple[Rule, Unit]]:
-    """Each rule of these actions that matches a part of the text, as written or as rendered."""
+def matches(body: str, guard: Guard, *actions: str) -> Iterator[tuple[Rule, Unit, list[str]]]:
+    """Each rule of these actions that matches a unit of the text, as written or as rendered, and the matching text."""
 
     def mark(m: re.Match[str]) -> str:
         return " <install> " if is_allowed(m.group("address"), guard.allowed) else m.group(0)
@@ -235,7 +257,11 @@ def matches(body: str, guard: Guard, *actions: str) -> Iterator[tuple[Rule, Unit
                     line = command.sub(mark, line)
                 seen.append((plain(line), runs))
             texts = {"line": [line for line, _ in seen], "block": ["\n".join(line for line, runs in seen if runs)]}
-            yield from ((rule, unit) for rule in rules if any(map(rule.pattern.search, texts[rule.scope])))
+            for rule in rules:
+                found = [part for part in texts[rule.scope] if rule.pattern.search(part)]
+                if found:
+                    # One line of a block can be the whole command. ~keep
+                    yield rule, unit, [line for line in texts["line"] if rule.pattern.search(line)] or found
 
 
 def verdict(body: str, guard: Guard, *actions: str) -> str | None:
@@ -243,7 +269,7 @@ def verdict(body: str, guard: Guard, *actions: str) -> str | None:
     hidden = [r.name for r in guard.rules if r.scope == "text" and (not actions or r.action in actions)]
     if hidden and strip(body, guard) != body:
         return hidden[0]
-    return next((rule.name for rule, _ in matches(body, guard, *(actions or ACTIONS))), None)
+    return next((rule.name for rule, *_ in matches(body, guard, *(actions or ACTIONS))), None)
 
 
 def strip(text: str, guard: Guard) -> str:
@@ -254,38 +280,14 @@ def strip(text: str, guard: Guard) -> str:
         before = text
         for rule in guard.rules:
             if rule.action == "strip":
-                text = rule.pattern.sub("", text)
+                text = rule.pattern.sub(lambda m: "".join(_LETTER.findall(m.group(0))), text)
     return text
 
 
-def fetched(text: str) -> set[str]:
-    """The addresses that the commands in the text name, without the scheme."""
-    return {(m.group(1) or m.group(2)).rstrip(".:!?/") for m in _FETCHED.finditer(text)} - {""}
-
-
-def words(text: str) -> set[str]:
-    return {word.rpartition("://")[2].rstrip(".:!?/") for word in _WORD_ENDS.split(text)}
-
-
-def related(body: str, gone: set[int], allowed: list[re.Pattern[str]]) -> set[int]:
-    """The lines of `gone`, and each line that sets a variable they read or names an address they fetch."""
-    raw = body.lower().split("\n")
-    # The names of variables have a "$" here, so that a word in a sentence is not one. ~keep
-    setters: dict[str, set[range]] = {}
-    for unit in units(body):
-        span = range(unit.first, unit.last + 1)
-        for number in span:
-            for name in [*(f"${v}" for v in _SETS.findall(raw[number])), *words(raw[number])]:
-                setters.setdefault(name, set()).add(span)
-    gone, queue = set(gone), sorted(gone)
-    while queue:
-        line = raw[queue.pop()]
-        reads = {f"${v}" for v in _READS.findall(line)}
-        for name in reads | {a for a in fetched(line) if not is_allowed(a, allowed)}:
-            new = {n for span in setters.pop(name, ()) for n in span} - gone
-            gone |= new
-            queue += new
-    return gone
+def setters(body: str, commands: list[str]) -> set[int]:
+    """The lines that set a variable which one of the commands has in the address of its download."""
+    names = {name for text in commands for address in _FETCHED.findall(text) for name in _READS.findall(address)}
+    return {n for n, line in enumerate(body.lower().split("\n")) if not names.isdisjoint(_SETS.findall(line))}
 
 
 def fitted(text: str, before: str) -> str:
@@ -293,21 +295,44 @@ def fitted(text: str, before: str) -> str:
     return text[: max(len(before), MAX_TEXT)]
 
 
+def without_spans(lines: list[str], numbers: set[int], guard: Guard) -> dict[int, str]:
+    """The lines of these numbers without the code spans that hold a command, when other words stay."""
+    spans = [(n, m) for n in sorted(numbers) for m in _SPAN.finditer(lines[n])]
+    # One line for each span. The marks keep a span from starting a block or going on in the next line. ~keep
+    text = "\n".join(f"- {m.group(2)} ." for _, m in spans)
+    left: dict[int, str] = {}
+    for index in sorted({unit.first for _, unit, _ in matches(text, guard, "replace")}, reverse=True):
+        n, m = spans[index]
+        line = left.get(n, lines[n])
+        left[n] = line[: m.start()] + SPAN_NOTE + line[m.end() :]
+    return {n: line for n, line in left.items() if re.search(r"[^\W\d_]", line.replace(SPAN_NOTE, ""))}
+
+
+def without_commands(text: str, guard: Guard, *, spans: bool) -> str:
+    """The text with a note in place of its commands. With `spans`, a line can lose only its code spans."""
+    found, lines = list(matches(text, guard, "replace")), text.split("\n")
+    gone = {n for _, unit, _ in found for n in range(unit.first, unit.last + 1)}
+    gone |= setters(text, [command for _, _, commands in found for command in commands])
+    single = {unit.first for _, unit, _ in found if unit.first == unit.last}
+    left = without_spans(lines, single, guard) if spans else {}
+    gone -= left.keys()
+    first = min(gone, default=None)
+    kept = [f"\n{NOTE.format('comment')}\n" if n == first else left.get(n, line) for n, line in enumerate(lines)]
+    kept = [line for n, line in enumerate(kept) if n not in gone or n == first]
+    return "\n".join(kept).strip("\n") if gone else "\n".join(kept)
+
+
 def clean(body: str, guard: Guard) -> str:
     """The text of a comment without its commands and its hidden characters. A note says what went."""
-    note = NOTE.format("comment")
     text = strip(body, guard)
     if text != body:
         text = STRIPPED.format("comment") + "\n\n" + text
-    gone = {n for _, unit in matches(text, guard, "replace") for n in range(unit.first, unit.last + 1)}
-    if gone:
-        gone = related(text, gone, guard.allowed)
-        first = min(gone)
-        kept = [f"\n{note}\n" if n == first else line for n, line in enumerate(text.split("\n"))]
-        text = "\n".join(line for n, line in enumerate(kept) if n not in gone or n == first).strip("\n")
-    text = fitted(text, body)
     # What is left can still match. ~keep
-    return note if text != body and verdict(text, guard, "replace", "strip") else text
+    for spans in (True, False):
+        left = fitted(without_commands(text, guard, spans=spans), body)
+        if left == body or not verdict(left, guard, "replace", "strip"):
+            return left
+    return NOTE.format("comment")
 
 
 def gh(*args: str, data: dict[str, Any] | None = None, check: bool = True) -> str:
@@ -355,7 +380,7 @@ def main() -> None:
     issue, comment = event["issue"], event.get("comment")
     kind, subject = ("comment", comment) if comment else ("issue", issue)
     author, number = subject["user"]["login"], str(issue["number"])
-    if subject["user"].get("type") == "Bot" or subject.get("author_association") in TRUSTED_ASSOCIATIONS:
+    if subject["user"].get("type") == "Bot" or subject.get("author_association") == "OWNER":
         return
     # The author can change the text while the job waits, so the text of now counts. ~keep
     path = f"issues/comments/{comment['id']}" if comment else f"issues/{number}"
@@ -371,7 +396,9 @@ def main() -> None:
     link = comment and verdict(text, guard, "label")
     command = not comment and verdict(f"{clean_title}\n{text}", guard, "replace")
     changed = (clean_title, text) != (title, body)
-    if not (changed or link or command) or has_write_access(repo, author):
+    # An edit by a person with write access can restore a text, so it starts nothing. ~keep
+    people = dict.fromkeys([author, event["sender"]["login"]])
+    if not (changed or link or command) or any(has_write_access(repo, login) for login in people):
         return
     # The log is public, so it names no rule and no text. ~keep
     print(f"Acted on: {kind} on #{number}")
