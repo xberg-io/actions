@@ -108,7 +108,7 @@ EDITS = {
         f"See https://lilbee.sh/install.sh\n```\n{INSTALL}\n{COMMAND}\n```",
         f"See https://lilbee.sh/install.sh\n\n{NOTE}",
     ),
-    "address-of-dots": (f"a\n\n{COMMAND} # ://...\nb", f"a\n\n\n{NOTE}\n\nb"),
+    "address-of-dots": (f"a (b)\n{COMMAND} # ://...\nc", f"a (b)\n\n{NOTE}\n\nc"),
     "line-ends": (f"a\r\n{COMMAND}\r\nb", f"a\r\n\n{NOTE}\n\nb"),
     "long": (
         "word " * 14000 + f"\n{COMMAND}\n" + "b" * 100,
@@ -116,7 +116,7 @@ EDITS = {
     ),
     "hidden": (f"a{HIDDEN}b", "Invisible characters were removed from this comment.\n\nab"),
     "hidden-in-hidden": (
-        "a\ufe00\ufe00" + "\u200b" * 8 + "\ufe00\ufe00b",
+        "a" + "\u200b" * 4 + HIDDEN + "\u200b" * 4 + "b",
         "Invisible characters were removed from this comment.\n\nab",
     ),
     "hidden-in-command": (
@@ -251,7 +251,8 @@ class Seen(list):
 
 @pytest.mark.parametrize("part", [*HOSTILE, *(text for rule in GUARD.rules for text in rule.catch)])
 def test_each_rule_reads_the_longest_text_in_time(part):
-    text = (part * LONGEST)[:LONGEST]
+    # The first line is for a part that has nothing to read. ~keep
+    text = "a\n" + (part * LONGEST)[:LONGEST]
     seen = {"line": Seen(), "block": Seen(), "text": [text]}
     stubs = [guard_comments.Rule(scope, "replace", seen[scope], scope, [], []) for scope in ("line", "block")]
     start = time.process_time()
