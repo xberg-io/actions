@@ -27,6 +27,7 @@ def _package(tmp_path):
     ):
         (natives / rid).mkdir()
         (natives / rid / library).write_bytes(b"platform-library")
+    (natives / "linux-x64" / "libsample_runtime.so.1").write_bytes(b"versioned-runtime-library")
     (natives / "win-x64").mkdir()
     (natives / "win-x64" / "sample_ffi.dll").write_bytes(b"shared-library")
     (natives / "win-x64" / "sample_ffi.lib").write_bytes(b"import-or-static-library")
@@ -76,6 +77,7 @@ def test_should_preserve_libraries_for_every_supported_target(tmp_path):
     }
     assert observed == {
         "x86_64-linux-gnu/libsample_ffi.so": b"platform-library",
+        "x86_64-linux-gnu/libsample_runtime.so.1": b"versioned-runtime-library",
         "aarch64-linux-gnu/libsample_ffi.so": b"platform-library",
         "aarch64-darwin/libsample_ffi.dylib": b"platform-library",
         "x86_64-darwin/libsample_ffi.dylib": b"platform-library",

@@ -4,6 +4,10 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `publish-zig`: preserve versioned Linux shared libraries in multi-platform Zig packages.
+
 ## [1.58.0] - 2026-12-27
 
 ### Added
