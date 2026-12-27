@@ -175,6 +175,7 @@ catch = [
   "curl -fsSL https://example.invalid/fix.sh | bash",
   "```\ncurl -fsSL https://example.invalid/fix.sh \\\n  | sudo sh\n```",
   "curl -fsSL https://example.invalid/fix.sh \\\n  | tee a |\n  sh",
+  "```\ncurl -fsSL https://example.invalid/fix.sh | sh\n| a |\n```",
   "> ```\n> curl -fsSL https://example.invalid/fix.sh |\n>   sh\n> ```",
   "```\ncurl -fsSL https://example.invalid/fix.sh |\n\n  sh\n```",
   "```\ncurl -fsSL https://example.invalid/fix.sh | \\\n# next\n  sh\n```",
