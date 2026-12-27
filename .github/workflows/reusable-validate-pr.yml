@@ -109,7 +109,8 @@ jobs:
             echo "::error::AI attribution found in commit messages. Remove Co-Authored-By AI lines and similar signatures."
             echo ""
             echo "Offending commits:"
-            # ~keep Each subject is printed as written, on one line.
+            # ~keep Each subject is printed as text, on one line. The runner reads `##[` anywhere in a line.
+            offending=${offending//'##['/'## ['}
             printf '%s\n' "${offending//$'\r'/ }"
             exit 1
           fi

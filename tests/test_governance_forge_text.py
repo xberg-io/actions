@@ -1,4 +1,4 @@
-"""The governance steps act on their own comments and print commit subjects as written."""
+"""The governance steps act on their own comments and print commit subjects as text."""
 
 import json
 import os
@@ -81,7 +81,7 @@ def test_title_check_updates_only_a_comment_of_the_actions_bot(
     assert writes[0].startswith(f"{noun} comment " if patched is None else update)
 
 
-def test_commit_check_prints_each_subject_on_one_line(tmp_path):
+def test_commit_check_prints_each_subject_as_text_on_one_line(tmp_path):
     env = {
         "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_CONFIG_NOSYSTEM": "1",
@@ -97,38 +97,54 @@ def test_commit_check_prints_each_subject_on_one_line(tmp_path):
         )
         return result.stdout.strip()
 
-    def commit(subject: str) -> None:
-        (tmp_path / "message").write_bytes(f"{subject}\n\nCo-Authored-By: Claude <c@example.invalid>\n".encode())
+    def commit(subject: str, sign: str) -> str:
+        (tmp_path / "message").write_bytes(f"{subject}\n\n{sign}\n".encode())
         git("commit", "-q", "--allow-empty", "-F", "message")
+        return git("rev-parse", "HEAD")
 
     git("init", "-q")
     git("commit", "-q", "--allow-empty", "-m", "base")
     base = git("rev-parse", "HEAD")
-    commit(r"feat: a\n::add-mask::b")
-    commit("feat: c\r::add-mask::d")
+    trailer, footer = "Co-Authored-By: Claude <c@example.invalid>", "Generated with Claude"
+    subjects = [
+        (r"feat: a\n::add-mask::b", trailer, r"feat: a\n::add-mask::b"),
+        ("feat: c\r::add-mask::d", trailer, "feat: c ::add-mask::d"),
+        ("feat: e ##[add-mask]f", trailer, "feat: e ## [add-mask]f"),
+        (r"feat: g\n::add-mask::h", footer, r"feat: g\n::add-mask::h"),
+        ("feat: i ##[add-mask]j", footer, "feat: i ## [add-mask]j"),
+    ]
+    printed = [f"  {commit(subject, sign)}: {text}" for subject, sign, text in subjects]
     env |= {"BASE_SHA": base, "HEAD_SHA": git("rev-parse", "HEAD")}
     script = _script("reusable-validate-pr.yml", "validate-commits", "Check for AI attribution")
 
     result = _run(script, tmp_path, env)
 
     assert result.returncode == 1, result.stdout + result.stderr
-    assert r"feat: a\n::add-mask::b" in result.stdout
-    assert "feat: c ::add-mask::d" in result.stdout
-    assert not [line for line in result.stdout.splitlines() if line.lstrip().startswith("::add-mask::")]
+    listed = result.stdout.split("Offending commits:\n")[1]
+    assert listed.splitlines() == ["", *reversed(printed)]
 
 
 @pytest.mark.parametrize(
     "forks,opens",
-    [([True], True), ([True, False], False)],
+    [
+        pytest.param([True], True, id="fork-only"),
+        pytest.param([True, False], False, id="fork-and-own"),
+        pytest.param([True] * 30 + [False], False, id="own-after-30-forks"),
+    ],
 )
 def test_bump_takes_no_pull_request_of_a_fork_for_its_own(tmp_path, forks, opens):
     pulls = [{"number": number, "isCrossRepository": fork} for number, fork in enumerate(forks, start=1)]
     (tmp_path / "pulls.json").write_text(json.dumps(pulls))
+    # ~keep Without --limit, gh lists 30 pull requests.
     env = _stub_gh(
         tmp_path,
         'if [ "$2" = list ]; then\n'
-        '  while [ $# -gt 1 ] && [ "$1" != --jq ]; do shift; done\n'
-        f'  jq -r "$2" "{tmp_path}/pulls.json"\n'
+        "  limit=30\n"
+        "  while [ $# -gt 0 ]; do\n"
+        '    case "$1" in --limit) limit=$2 ;; --jq) filter=$2 ;; esac\n'
+        "    shift\n"
+        "  done\n"
+        f'  jq ".[:$limit]" "{tmp_path}/pulls.json" | jq -r "$filter"\n'
         "fi",
     )
     git = tmp_path / "git"
@@ -142,4 +158,4 @@ def test_bump_takes_no_pull_request_of_a_fork_for_its_own(tmp_path, forks, opens
     assert result.returncode == 0, result.stdout + result.stderr
     assert any(call.startswith("pr create ") for call in _calls(tmp_path)) is opens
     if not opens:
-        assert "Refreshed pull request #2." in result.stdout
+        assert f"Refreshed pull request #{len(forks)}." in result.stdout

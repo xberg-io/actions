@@ -8,8 +8,8 @@ All notable changes to xberg-io/actions are documented in this file.
 
 - `reusable-validate-pr.yml`: the title check updates only a comment of `github-actions[bot]`. Before, it took any
   comment that held its hidden marker for its own, tried to edit that one, and did not post the title advice. The
-  commit check prints each offending commit title on one line. Before, a `\n` typed in a title became a line break,
-  and GitHub could run the rest of the title as a workflow command.
+  commit check prints each offending commit title on one line, as text. Before, GitHub could run a part of a title as
+  a workflow command.
 - `reusable-validate-issues.yml`: the title check updates only a comment of `github-actions[bot]`. Before, a comment
   by anyone that held the hidden marker kept the title advice from being posted.
 - `reusable-actions-bump.yml`: a pull request from a fork no longer counts as the open update. Before, a fork's pull
