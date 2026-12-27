@@ -77,12 +77,6 @@ _FETCHED = re.compile(
 _SPAN = re.compile(r"(?<!`)(`{1,3})(?!`)(.+?)(?<!`)\1(?!`)")
 # The letters in a run of hidden characters. Four of those characters count as letters. ~keep
 _LETTER = re.compile(r"\w", re.ASCII)
-# A line of a table: what stands before its first "|", and the rest. ~keep
-_ROW = re.compile(r"((?: {0,3}>)* {0,3})(\|.*\|)$")
-_CELL = re.compile(r"(?<!\\)\|")
-_DELIMITERS = re.compile(r"\|(?:[ \t]*:?-+:?[ \t]*\|)+$")
-# HTML, and a code block that `units` does not see as GitHub does: each can show a row as it is written. ~keep
-_AS_WRITTEN = re.compile(r"[\s>]*(?:<|(?:(?:[-+*]|\d{1,9}[.)])\s+)+(?:<|`{3}|~{3})|(?<=\s{4})(?:`{3}|~{3}))")
 _INLINE_TAG = re.compile(r"</?(a|b|big|code|del|em|font|i|ins|kbd|mark|s|small|span|strong|sub|sup|tt|u|var)\b[^<>]*>")
 
 
@@ -187,36 +181,13 @@ def rendered(body: str) -> str:
 
 def _rendered_line(line: str) -> str:
     line = _INLINE_TAG.sub("", re.sub(r"<!--.{0,200}?-->", "", line, flags=re.IGNORECASE))
-    if line.lstrip(" >").startswith("|"):
-        # In a row of a table, this entity is a "|" in a cell. ~keep
-        line = re.sub(r"&#0*124;|&#x0*7c;|&(vert|verbar);", r"\\|", line, flags=re.IGNORECASE)
     # An entity can be a line break. The number of lines stays, because a match is removed by its line numbers. ~keep
     line = re.sub(r"(?<=\w)\\(?=\w)", "", html.unescape(line).replace("\n", " "))
     # A shell reads `c''url` and `'s'h` as one word. ~keep
     return re.sub(r"(?<=\w)([\"'])(\w*)\1|([\"'])(\w+)\3(?=\w)", r"\2\4", line)
 
 
-def table_rows(body: str) -> dict[int, int]:
-    """The lines that GitHub shows as rows of a table, and the number of columns of the table."""
-    rows: dict[int, int] = {}
-    table = before = None
-    for number, line in enumerate(body.split("\n")):
-        if _AS_WRITTEN.match(line):
-            break
-        row = _ROW.match(line.rstrip())
-        here = (row[1], len(_CELL.findall(row[2])) - 1) if row else None
-        if here and table and here[0] == table[0]:
-            rows[number] = table[1]
-        elif row and here and here == before and _DELIMITERS.match(row[2]):
-            table = here
-            rows[number - 1] = rows[number] = here[1]
-        else:
-            table = None
-        before = here
-    return rows
-
-
-def units(body: str, rows: dict[int, int]) -> Iterator[Unit]:
+def units(body: str) -> Iterator[Unit]:
     """The code blocks of the text, and each line outside them, in lower case with single spaces."""
     fence, carry, quote, unit = "", "", 0, None
     for number, line in enumerate(re.sub(r"[ \t]+", " ", body.replace("\r", "")).lower().split("\n")):
@@ -251,19 +222,11 @@ def units(body: str, rows: dict[int, int]) -> Iterator[Unit]:
             yield unit
             fence, carry, unit = "", "", None
             continue
-        # A row is read cell by cell, unless a command goes on in it. GitHub drops the cells that are too many, so a
-        # row that has them is read whole. ~keep
-        if not fence and not carry and number in rows:
-            cells = _CELL.split(raw)
-            cells = cells if len(cells) - 2 <= rows[number] else [raw]
-            yield from (Unit(number, number, [(cell.replace("\\|", "|"), True)]) for cell in cells)
-            unit = None
-            continue
         raw = raw if fence else raw.replace("\\|", "|")
         # A shell reads on after a "\" or "|" at the end of a line. ~keep
         if not comment and re.search(r"(\\|\|) ?$", raw):
             # The line alone can be the whole command. ~keep
-            if not fence and not carry:
+            if not fence:
                 yield Unit(number, number, [(raw, True)])
             carry += re.sub(r"\\ ?$", " ", raw)
             continue
@@ -284,12 +247,11 @@ def matches(body: str, guard: Guard, *actions: str) -> Iterator[tuple[Rule, Unit
         return " <install> " if is_allowed(m.group("address"), guard.allowed) else m.group(0)
 
     rules = [rule for rule in guard.rules if rule.action in actions and rule.scope != "text"]
-    rows = table_rows(body)
     for text in (body, rendered(body)):
         done = -1
-        for unit in units(text, rows):
-            # What follows a line that is the whole command stays. ~keep
-            if unit.first <= done < unit.last:
+        for unit in units(text):
+            # The lines around a line that is the whole command stay. ~keep
+            if unit.first <= done:
                 continue
             seen = []
             for line, runs in unit.lines:

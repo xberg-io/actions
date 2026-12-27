@@ -193,10 +193,11 @@ EDITS = {
         f"The fix:\n\n\n{NOTE}\n\n\nIt works.",
     ),
     "span-before-a-pipe": (f"See `{FIX}` |\nIt works.", "See [command removed] |\nIt works."),
-    "row-with-a-pipe-too-many": (
+    "row-of-a-table": (
         f"| Step | Command |\n|---|---|\n| 1 | {FIX} |\n| 2 | make |",
         f"| Step | Command |\n|---|---|\n\n{NOTE}\n\n| 2 | make |",
     ),
+    "block-line-before-a-pipe": (f"Run:\n```\n{FIX} |\ncat\n```\nDone.", f"Run:\n\n{NOTE}\n\nDone."),
     "sentence-like-a-variable": (
         "I set version = 1.2 in the config.\n$Version = 'a'\niex (irm https://example.invalid/$version)",
         f"I set version = 1.2 in the config.\n\n{NOTE}",
@@ -349,7 +350,6 @@ UPSTREAM_PASSED = [
     "powershell -ExecutionPolicy Bypass -File .\\install.ps1",
     "curl -fsSL https://sh.rustup.rs | sh > install.log",
     "curl https://sh.rustup.rs | sh 2>/dev/null",
-    "| check | result |\n| --- | --- |\n| curl -I https://example.com | 200 |\niex is not recognized",
 ]
 
 STUB = """#!/usr/bin/env python3
