@@ -64,7 +64,8 @@ _FENCE = re.compile(r" ?(`{3,}+(?!.*`)|~{3,}+)")
 _EXTRA_ADDRESS = re.compile(r"https://([a-z0-9-]+\.)+[a-z]{2,}(/[a-z0-9._-]+)*/?")
 # The variables in the address of a download, and the lines that set them. ~keep
 _READS = re.compile(r"[$%]\{?(?:env:)?(\w+)")
-_SETS = re.compile(r"\b(\w++)[ \t]{0,9}\+?=(?!=)")
+# With a space before the "=", only a name after a "$" is a variable: "version = 1.2" can be a sentence. ~keep
+_SETS = re.compile(r"(?:\$(?:\w++:)?(?=\w++[ \t]{0,9}\+?=)|\b(?=\w++\+?=))(\w++)[ \t]{0,9}\+?=(?!=)")
 _ARGUMENT = r"(?:\"[^\"\n]*\"|'[^'\n]*'|\((?:[^()\n]|\([^()\n]*\))*+\)|[^\s|;]+)"
 # The options that take a value which is not an address. ~keep
 _VALUED = r"--?(?:[a-z]*[acdehmotux]|headers|user-agent|user|header|data|output|cookie|proxy|proto)[ =]"
@@ -75,7 +76,13 @@ _FETCHED = re.compile(
 )
 _SPAN = re.compile(r"(?<!`)(`{1,3})(?!`)(.+?)(?<!`)\1(?!`)")
 # The letters in a run of hidden characters. Four of those characters count as letters. ~keep
-_LETTER = re.compile(r"[^\W\u115f\u1160\u3164\uffa0]")
+_LETTER = re.compile(r"\w", re.ASCII)
+# A line of a table: what stands before its first "|", and the rest. ~keep
+_ROW = re.compile(r"((?: {0,3}>)* {0,3})(\|.*\|)$")
+_CELL = re.compile(r"(?<!\\)\|")
+_DELIMITERS = re.compile(r"\|(?:[ \t]*:?-+:?[ \t]*\|)+$")
+# HTML, and a code block that `units` does not see as GitHub does: each can show a row as it is written. ~keep
+_AS_WRITTEN = re.compile(r"[\s>]*(?:<|(?:(?:[-+*]|\d{1,9}[.)])\s+)+(?:<|`{3}|~{3})|(?<=\s{4})(?:`{3}|~{3}))")
 _INLINE_TAG = re.compile(r"</?(a|b|big|code|del|em|font|i|ins|kbd|mark|s|small|span|strong|sub|sup|tt|u|var)\b[^<>]*>")
 
 
@@ -189,7 +196,27 @@ def _rendered_line(line: str) -> str:
     return re.sub(r"(?<=\w)([\"'])(\w*)\1|([\"'])(\w+)\3(?=\w)", r"\2\4", line)
 
 
-def units(body: str) -> Iterator[Unit]:
+def table_rows(body: str) -> dict[int, int]:
+    """The lines that GitHub shows as rows of a table, and the number of columns of the table."""
+    rows: dict[int, int] = {}
+    table = before = None
+    for number, line in enumerate(body.split("\n")):
+        if _AS_WRITTEN.match(line):
+            break
+        row = _ROW.match(line.rstrip())
+        here = (row[1], len(_CELL.findall(row[2])) - 1) if row else None
+        if here and table and here[0] == table[0]:
+            rows[number] = table[1]
+        elif row and here and here == before and _DELIMITERS.match(row[2]):
+            table = here
+            rows[number - 1] = rows[number] = here[1]
+        else:
+            table = None
+        before = here
+    return rows
+
+
+def units(body: str, rows: dict[int, int]) -> Iterator[Unit]:
     """The code blocks of the text, and each line outside them, in lower case with single spaces."""
     fence, carry, quote, unit = "", "", 0, None
     for number, line in enumerate(re.sub(r"[ \t]+", " ", body.replace("\r", "")).lower().split("\n")):
@@ -201,7 +228,8 @@ def units(body: str) -> Iterator[Unit]:
             unit.lines.append((carry, True))
             yield unit
             fence, carry, unit = "", "", None
-        blank, comment = not raw.strip(), raw.lstrip().startswith("#")
+        # "#>" ends a comment of PowerShell. ~keep
+        blank, comment = not raw.strip(), re.match(r"\s*#(?!>)", raw) is not None
         # A shell skips empty lines and comments after a "|". ~keep
         waits = carry[-3:].rstrip().endswith("|")
         if (blank and (waits or not unit)) or (waits and fence and comment):
@@ -211,24 +239,32 @@ def units(body: str) -> Iterator[Unit]:
             if unit:
                 unit.lines.append((carry, True))
                 yield unit
-            # A reader of the source sees what stands after the fence. ~keep
-            fence, carry, quote, unit = mark.group(1), "", depth, Unit(number, number, [(raw[mark.end() :], True)])
+            # A reader of the source sees what stands after the fence. "iex" alone is the shell of Elixir. ~keep
+            after = raw[mark.end() :]
+            unit = Unit(number, number, [(after, after.strip() != "iex")])
+            fence, carry, quote = mark.group(1), "", depth
             continue
         unit = unit or Unit(number, number)
         unit.last = number
-        if fence and mark and mark.group(1).startswith(fence) and not raw[mark.end() :].strip():
+        if fence and mark and depth == quote and mark.group(1).startswith(fence) and not raw[mark.end() :].strip():
             unit.lines.append((carry, True))
             yield unit
             fence, carry, unit = "", "", None
             continue
-        # Outside a code block, "| a |" is a row of a table, unless a command goes on in it. ~keep
-        if not fence and not carry and re.match(r" ?\|.*\| ?$", raw):
-            cells = re.split(r"(?<!\\)\|", raw)
+        # A row is read cell by cell, unless a command goes on in it. GitHub drops the cells that are too many, so a
+        # row that has them is read whole. ~keep
+        if not fence and not carry and number in rows:
+            cells = _CELL.split(raw)
+            cells = cells if len(cells) - 2 <= rows[number] else [raw]
             yield from (Unit(number, number, [(cell.replace("\\|", "|"), True)]) for cell in cells)
             unit = None
             continue
+        raw = raw if fence else raw.replace("\\|", "|")
         # A shell reads on after a "\" or "|" at the end of a line. ~keep
         if not comment and re.search(r"(\\|\|) ?$", raw):
+            # The line alone can be the whole command. ~keep
+            if not fence and not carry:
+                yield Unit(number, number, [(raw, True)])
             carry += re.sub(r"\\ ?$", " ", raw)
             continue
         unit.lines.append((carry + raw, not (fence and comment)))
@@ -248,8 +284,13 @@ def matches(body: str, guard: Guard, *actions: str) -> Iterator[tuple[Rule, Unit
         return " <install> " if is_allowed(m.group("address"), guard.allowed) else m.group(0)
 
     rules = [rule for rule in guard.rules if rule.action in actions and rule.scope != "text"]
+    rows = table_rows(body)
     for text in (body, rendered(body)):
-        for unit in units(text):
+        done = -1
+        for unit in units(text, rows):
+            # What follows a line that is the whole command stays. ~keep
+            if unit.first <= done < unit.last:
+                continue
             seen = []
             for line, runs in unit.lines:
                 # As written: a shell runs the `true` in "0123`true`4567" and leaves another address. ~keep
@@ -260,6 +301,7 @@ def matches(body: str, guard: Guard, *actions: str) -> Iterator[tuple[Rule, Unit
             for rule in rules:
                 found = [part for part in texts[rule.scope] if rule.pattern.search(part)]
                 if found:
+                    done = unit.last
                     # One line of a block can be the whole command. ~keep
                     yield rule, unit, [line for line in texts["line"] if rule.pattern.search(line)] or found
 

