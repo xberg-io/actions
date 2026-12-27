@@ -228,7 +228,7 @@ def units(body: str) -> Iterator[Unit]:
         between = not fence and not carry and re.search(r"^ ?\|.*\| ?$", raw)
         if not comment and not between and re.search(r"(\\|\|) ?$", raw):
             # The line alone can be the whole command. ~keep
-            if not fence:
+            if not fence and raw.strip("\\| "):
                 yield Unit(number, number, [(raw, True)])
             carry += re.sub(r"\\ ?$", " ", raw)
             continue

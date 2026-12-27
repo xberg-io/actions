@@ -443,6 +443,10 @@ def test_the_longest_edit_is_done_in_time():
     assert slow == []
 
 
+def test_a_line_of_only_a_backslash_or_a_pipe_is_read_once():
+    assert len(list(guard_comments.units("\\\n|\n \\ \na"))) == 1
+
+
 @pytest.mark.parametrize("text", UPSTREAM_CAUGHT)
 def test_a_dangerous_upstream_sample_is_caught(text):
     assert verdict(text, GUARD)
