@@ -10,6 +10,17 @@ All notable changes to xberg-io/actions are documented in this file.
   the rest. An issue with such a command loses its text and is closed and locked. The rules, their actions and the
   allowed addresses are in one data file.
 
+### Fixed
+
+- `reusable-validate-pr.yml`: the title check updates only a comment of `github-actions[bot]`. Before, it took any
+  comment that held its hidden marker for its own, tried to edit that one, and did not post the title advice. The
+  commit check prints each offending commit title on one line, as text. Before, GitHub could run a part of a title as
+  a workflow command.
+- `reusable-validate-issues.yml`: the title check updates only a comment of `github-actions[bot]`. Before, a comment
+  by anyone that held the hidden marker kept the title advice from being posted.
+- `reusable-actions-bump.yml`: a pull request from a fork no longer counts as the open update. Before, a fork's pull
+  request from a branch named `ci/actions-bump` kept the workflow from opening its own.
+
 ## [1.57.1] - 2026-12-26
 
 ### Fixed

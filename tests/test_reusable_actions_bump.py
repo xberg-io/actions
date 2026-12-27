@@ -199,8 +199,7 @@ def test_pr_mode_refreshes_one_branch_with_a_lease_and_opens_one_pull_request():
 
     assert "--force-with-lease=" in script
     assert "--force " not in script
-    assert "gh pr list --head" in script
-    assert script.index("gh pr list") < script.index("gh pr create")
+    assert script.index("gh api --method GET") < script.index("gh pr create")
 
 
 def test_commit_message_comes_from_the_input():

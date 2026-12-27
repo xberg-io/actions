@@ -18,6 +18,9 @@ on:
       - "mise.toml"
       - "mise.lock"
       - "mise-tasks/**"
+      - ".github/workflows/reusable-actions-bump.yml"
+      - ".github/workflows/reusable-validate-issues.yml"
+      - ".github/workflows/reusable-validate-pr.yml"
       - ".github/workflows/reusable-validate.yml"
       - ".github/workflows/test-unit.yml"
   pull_request:
@@ -36,6 +39,9 @@ on:
       - "mise.toml"
       - "mise.lock"
       - "mise-tasks/**"
+      - ".github/workflows/reusable-actions-bump.yml"
+      - ".github/workflows/reusable-validate-issues.yml"
+      - ".github/workflows/reusable-validate-pr.yml"
       - ".github/workflows/reusable-validate.yml"
       - ".github/workflows/test-unit.yml"
 
