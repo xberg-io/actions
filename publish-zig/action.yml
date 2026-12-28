@@ -307,6 +307,7 @@ runs:
         # below). Intel macOS is unsupported: an osx-x64 directory is still copied,
         # but the generated build.zig panics for .macos on .x86_64.
         mkdir -p "$WORKING_DIR/lib" "$WORKING_DIR/include"
+        ffi_root="$(cd -P -- "$FFI_DIR" && pwd -P)"
 
         bundled_any=0
         # ~keep macOS ships Bash 3, which does not support associative arrays.
@@ -318,14 +319,23 @@ runs:
           "win-x64:x86_64-windows-msvc"; do
           rid="${target_mapping%%:*}"
           libdir="${target_mapping#*:}"
-          src_dir="$FFI_DIR/$rid"
+          src_dir="$ffi_root/$rid"
           if [[ -d "$src_dir" ]]; then
             dst_dir="$WORKING_DIR/lib/$libdir"
             mkdir -p "$dst_dir"
-            # Copy shared/static libraries only — headers go in include/ shared.
-            find "$src_dir" -maxdepth 1 -type f \
-              \( -name '*.so' -o -name '*.dylib' -o -name '*.dll' -o -name '*.a' -o -name '*.lib' \) \
-              -exec cp {} "$dst_dir/" \;
+            # Materialize staged library aliases as regular files. Resolve each
+            # candidate before copying so links outside the artifact tree are skipped.
+            find "$src_dir" -maxdepth 1 \( -type f -o -type l \) \
+              \( -name '*.so' -o -name '*.so.*' -o -name '*.dylib' -o -name '*.dll' -o -name '*.a' -o -name '*.lib' \) \
+              -print0 | while IFS= read -r -d '' library; do
+                resolved="$(realpath -- "$library" 2>/dev/null)" || continue
+                case "$resolved" in
+                  "$ffi_root/"*) ;;
+                  *) continue ;;
+                esac
+                [[ -f "$resolved" ]] || continue
+                cp -P "$resolved" "$dst_dir/${library##*/}"
+              done
             if compgen -G "$dst_dir/*" > /dev/null; then
               bundled_any=1
               echo "Bundled $rid -> lib/$libdir:"
