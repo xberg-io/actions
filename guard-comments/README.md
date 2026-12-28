@@ -7,7 +7,8 @@ Check new and edited issues and issue comments, and take out a command that down
 - The text of an issue with such a command is replaced with the note. The issue is then closed and locked.
 - The issue gets the label `needs-check` when a person must look at a comment. The comment stays as it is.
 - Text that is hidden in invisible characters is removed.
-- People with write access and bots are left alone. An edit by a person with write access starts nothing.
+- People with write access and bots are left alone. If a person with write access edits the text of someone else, the job
+  can start, but the action writes nothing.
 
 ## Usage
 
@@ -24,8 +25,16 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: guard-comments-${{ github.event_name }}-${{ github.event.comment.id || github.event.issue.id }}-${{ github.event.sender.id }}
+  cancel-in-progress: false
+
 jobs:
   guard:
+    name: Guard Comments
+    if: >-
+      (github.event.comment || github.event.issue).user.type != 'Bot' &&
+      !contains(fromJSON('["OWNER", "MEMBER"]'), (github.event.comment || github.event.issue).author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -37,6 +46,9 @@ jobs:
           allowed-addresses: |
             https://example.com/install.sh
 ```
+
+GitHub skips the job for a text by a bot, an owner or a member of the organization; a text by anyone else starts it, one
+run at a time for each text and each person who changes it.
 
 The job checks out no code. Do not add a checkout step to it. The runner needs Python 3.11 or later.
 
