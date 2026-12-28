@@ -4,8 +4,11 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.58.1] - 2026-12-28
+
 ### Fixed
 
+- `guard-comments`: skip comments by organization members and bots.
 - `publish-zig`: preserve versioned Linux shared libraries in multi-platform Zig packages.
 
 ## [1.58.0] - 2026-12-27
