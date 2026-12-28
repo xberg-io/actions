@@ -26,28 +26,34 @@ permissions: {}
 
 jobs:
   guard:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
     permissions:
       issues: write
       pull-requests: write
-    steps:
-      - uses: xberg-io/actions/guard-comments@v1
-        with:
-          allowed-addresses: |
-            https://example.com/install.sh
+    uses: xberg-io/actions/.github/workflows/reusable-guard-comments.yml@v1
+    with:
+      allowed-addresses: |
+        https://example.com/install.sh
 ```
 
-The job checks out no code. Do not add a checkout step to it. The runner needs Python 3.11 or later.
+The job starts no runner for a text by a bot, an owner or a member. The workflow skips organization members, whatever
+their permission in the repository. The author of the text decides, not the person who edits it. Every other author
+starts the job, and the action then checks the permission of that author.
+
+Do not add a `concurrency` group to the calling workflow. The shared job has one, and a group on the workflow also holds
+the runs that are skipped.
 
 If the project has its own install command, add its address to `allowed-addresses` first. Without it, the action takes
 that command out of comments and closes issues that hold it.
 
 ## Inputs
 
-| Name                | Required | Default | Description                                                                          |
-| ------------------- | -------- | ------- | ------------------------------------------------------------------------------------ |
-| `allowed-addresses` | no       | `""`    | Addresses that an install command can also use, one `https://` address on each line. |
+| Name                | Required | Default         | Description                                                                          |
+| ------------------- | -------- | --------------- | ------------------------------------------------------------------------------------ |
+| `allowed-addresses` | no       | `""`            | Addresses that an install command can also use, one `https://` address on each line. |
+| `python-version`    | no       | `""`            | Python to install first, for a runner without Python 3.11 or later.                  |
+| `runner`            | no       | `ubuntu-latest` | Runner label.                                                                        |
+
+The action itself has only `allowed-addresses`.
 
 ## Add a rule or an address
 

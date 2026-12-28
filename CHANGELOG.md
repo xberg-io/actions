@@ -4,6 +4,11 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `reusable-guard-comments.yml`: the job of the comment guard as one shared workflow. A text by a bot, an owner or a
+  member starts no runner. A text by anyone else starts the guard as before.
+
 ## [1.58.0] - 2026-12-27
 
 ### Added

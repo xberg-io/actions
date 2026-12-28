@@ -1,0 +1,66 @@
+name: Guard Comments (Reusable)
+
+on:
+  workflow_call:
+    inputs:
+      allowed-addresses:
+        description: >-
+          Newline-separated list of https:// addresses that an install command can also use. The whole
+          address must match.
+        required: false
+        type: string
+        default: ""
+      python-version:
+        description: >-
+          Python to install first, such as `3.13`, for a runner without Python 3.11 or later. Empty
+          installs none.
+        required: false
+        type: string
+        default: ""
+      runner:
+        description: "Runner label to run on."
+        required: false
+        type: string
+        default: "ubuntu-latest"
+
+permissions: {}
+
+jobs:
+  guard:
+    name: Guard Comments
+    # A text by a bot, an owner or a member starts no runner. The author of the text decides, not the
+    # person who edits it. Every other author, also an unknown one, starts the job, and the action then
+    # reads the real permission. ~keep
+    if: >-
+      !(
+        (github.event_name == 'issue_comment' && (
+          github.event.comment.user.type == 'Bot' ||
+          github.event.comment.author_association == 'OWNER' ||
+          github.event.comment.author_association == 'MEMBER'
+        )) ||
+        (github.event_name == 'issues' && (
+          github.event.issue.user.type == 'Bot' ||
+          github.event.issue.author_association == 'OWNER' ||
+          github.event.issue.author_association == 'MEMBER'
+        ))
+      )
+    # One run at a time for each text and each person who changes it. A waiting run reads the text as it
+    # is when it starts, so only the newest one has to wait. The group is on the job, because a group on
+    # a workflow also holds a run whose job is skipped. ~keep
+    concurrency:
+      group: guard-comments-${{ github.event_name }}-${{ github.event.comment.id || github.event.issue.id }}-${{ github.event.sender.id }}
+      cancel-in-progress: false
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    permissions:
+      issues: write # edit a comment, close an issue, add a label ~keep
+      pull-requests: write # the same for a comment on a pull request ~keep
+    # The job checks out no code, so do not add a checkout step to it. ~keep
+    steps:
+      - if: inputs.python-version != ''
+        uses: xberg-io/actions/setup-mise@v1
+        with:
+          tools: python=${{ inputs.python-version }}
+      - uses: xberg-io/actions/guard-comments@v1
+        with:
+          allowed-addresses: ${{ inputs.allowed-addresses }}

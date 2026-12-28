@@ -153,9 +153,9 @@ not step outputs: a composite action propagates only the outputs it declares, so
 
 ### Moderation
 
-| Action                                       | Description                                                                        |
-| -------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [`guard-comments`](guard-comments/README.md) | Take out a command that tells the reader of an issue to download and run a script  |
+| Action                                       | Description                                                                       |
+| -------------------------------------------- | --------------------------------------------------------------------------------- |
+| [`guard-comments`](guard-comments/README.md) | Take out a command that tells the reader of an issue to download and run a script |
 
 ## Reusable Workflows
 
@@ -164,6 +164,7 @@ not step outputs: a composite action propagates only the outputs it declares, so
 | `reusable-validate.yml`              | Poly formatting/lint validation with optional fixture-backed Alef snippet generation, tracked-drift detection, and strict uncached snippet checks (`check-fixture-snippets: true`; `alef-version` defaults to `latest`)                                                                                                    |
 | `reusable-validate-pr.yml`           | PR title conventional commit validation                                                                                                                                                                                                                                                                                    |
 | `reusable-validate-issues.yml`       | Issue title validation                                                                                                                                                                                                                                                                                                     |
+| `reusable-guard-comments.yml`        | Take out a command that tells the reader of an issue to download and run a script; a text by a maintainer or a bot starts no runner ([usage](guard-comments/README.md#usage))                                                                                                                                              |
 | `reusable-check-registries.yml`      | Matrix registry checks (replaces N separate check jobs)                                                                                                                                                                                                                                                                    |
 | `reusable-python-publish.yml`        | Python package build and PyPI publish                                                                                                                                                                                                                                                                                      |
 | `reusable-python-lint.yml`           | Python linting via uv + prek                                                                                                                                                                                                                                                                                               |
