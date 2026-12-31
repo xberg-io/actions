@@ -68,7 +68,7 @@ jobs:
 
       - uses: ./setup-mise
         with:
-          install-args: python uv github:Goldziher/poly
+          install-args: python uv github:polylint/polylint
 
       - uses: ./setup-ai-rulez
 

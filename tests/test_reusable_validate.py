@@ -189,10 +189,10 @@ def test_action_pin_lint_fails_when_no_file_was_scanned():
 @pytest.mark.parametrize(
     ("mise_toml", "expected"),
     [
-        ('[tools]\n"github:Goldziher/poly" = "0.40.0"\n', "v0.40.0"),
+        ('[tools]\n"github:polylint/polylint" = "0.40.0"\n', "v0.40.0"),
         ('[tools]\n"github:polylint/polylint" = { version = "0.41.2" }\n', "v0.41.2"),
         ('[tools]\n"github:Goldziher/poly" = "1.0.0"\n', "v1.0.0"),
-        ('[tools]\n"github:Goldziher/poly" = "0.39.0"\n', "v0.36.1"),
+        ('[tools]\n"github:polylint/polylint" = "0.39.0"\n', "v0.36.1"),
         ('[tools]\n"github:Goldziher/poly" = "0.4.0"\n', "v0.36.1"),
         ('[tools]\nnode = "26.15.1"\n', "v0.40.0"),
         (None, "v0.40.0"),
