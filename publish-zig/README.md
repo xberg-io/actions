@@ -78,8 +78,9 @@ ffi-artifacts/
   include/          foo.h
 ```
 
-Intel macOS (`osx-x64`) is not supported: the generated `build.zig` panics with
-`Intel macOS is not supported` when the consumer targets macOS on x86_64.
+Intel macOS is not supported: an `osx-x64` directory is left out with a warning, and
+the generated `build.zig` panics with `Intel macOS is not supported` when the
+consumer targets macOS on x86_64.
 
 The action maps each Rust RID into a canonical Zig target subdir (e.g., `linux-x64`
 → `lib/x86_64-linux-gnu/`) and writes a `build.zig` whose `ridDir(target)` switch

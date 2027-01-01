@@ -4,6 +4,13 @@ All notable changes to xberg-io/actions are documented in this file.
 
 ## [Unreleased]
 
+## [1.59.0] - 2027-01-01
+
+### Removed
+
+- `publish-zig`: multi-platform packages no longer bundle an Intel macOS (`osx-x64`) library. A staged `osx-x64`
+  directory is left out with a warning; the generated `build.zig` already panicked for that target.
+
 ## [1.58.1] - 2026-12-28
 
 ### Fixed

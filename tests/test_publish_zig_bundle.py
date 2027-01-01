@@ -54,6 +54,7 @@ def _package(tmp_path, *, external_soname=False):
     )
     result = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
+    (tmp_path / "log").write_text(result.stdout)
     return package
 
 
@@ -69,6 +70,12 @@ def test_should_panic_in_generated_build_for_intel_macos(tmp_path):
     rendered = (_package(tmp_path) / "build.zig").read_text()
     assert '.x86_64 => @panic("Intel macOS is not supported"),' in rendered
     assert '"x86_64-darwin"' not in rendered
+
+
+def test_should_warn_and_leave_out_a_staged_intel_macos_library(tmp_path):
+    package = _package(tmp_path)
+    assert not (package / "lib" / "x86_64-darwin").exists()
+    assert "::warning::Ignoring osx-x64: Intel macOS is not supported" in (tmp_path / "log").read_text()
 
 
 def test_should_bundle_windows_link_library_alongside_dll(tmp_path):
@@ -90,7 +97,6 @@ def test_should_preserve_libraries_for_every_supported_target(tmp_path):
         "x86_64-linux-gnu/libsample_runtime.so.1.2.3": b"versioned-runtime-library",
         "aarch64-linux-gnu/libsample_ffi.so": b"platform-library",
         "aarch64-darwin/libsample_ffi.dylib": b"platform-library",
-        "x86_64-darwin/libsample_ffi.dylib": b"platform-library",
         "x86_64-windows-msvc/sample_ffi.dll": b"shared-library",
         "x86_64-windows-msvc/sample_ffi.lib": b"import-or-static-library",
     }
