@@ -304,18 +304,20 @@ runs:
         # live under {linux-x64,linux-arm64,osx-arm64,win-x64}/{lib}; the
         # bundled package re-keys them under canonical Rust target triples that
         # Zig's compile-time target switch maps to (see the rewritten build.zig
-        # below). Intel macOS is unsupported: an osx-x64 directory is still copied,
-        # but the generated build.zig panics for .macos on .x86_64.
+        # below). Intel macOS is unsupported: an osx-x64 directory is left out, and
+        # the generated build.zig panics for .macos on .x86_64.
         mkdir -p "$WORKING_DIR/lib" "$WORKING_DIR/include"
         ffi_root="$(cd -P -- "$FFI_DIR" && pwd -P)"
 
         bundled_any=0
+        if [[ -d "$ffi_root/osx-x64" ]]; then
+          echo "::warning::Ignoring osx-x64: Intel macOS is not supported"
+        fi
         # ~keep macOS ships Bash 3, which does not support associative arrays.
         for target_mapping in \
           "linux-x64:x86_64-linux-gnu" \
           "linux-arm64:aarch64-linux-gnu" \
           "osx-arm64:aarch64-darwin" \
-          "osx-x64:x86_64-darwin" \
           "win-x64:x86_64-windows-msvc"; do
           rid="${target_mapping%%:*}"
           libdir="${target_mapping#*:}"
